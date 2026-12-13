@@ -22,7 +22,7 @@
 
 **Stuck on:**
 - Initial `npx create-next-app` inside the sandbox hit a `403 Forbidden` network proxy block, and `next/font/google` could not reach `fonts.googleapis.com`; resolved by scaffolding outside the sandbox and switching to `next/font/local`.
-- Remote GitHub repository URL has not yet been provided by the owner, so push to `origin/main` is pending the remote URL.
+- Git's default Windows `schannel` TLS backend raised `SEC_E_UNTRUSTED_ROOT` against `github.com`; resolved cleanly by configuring the repo-local `http.sslBackend=openssl` (with full TLS verification intact) and pushing `main` to `https://github.com/Tusharjadhav2316-dev/ModelMint`.
 
 **Tomorrow:**
 - Provision Supabase project, apply `001_init.sql` (including hardened atomic AI budget RPCs), and configure Upstash Redis + Resend sender verification.

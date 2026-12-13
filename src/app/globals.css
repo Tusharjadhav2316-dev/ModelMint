@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+:root {
+  /* Official ModelMint Brand Palette */
+  --bg-jet: #050505;
+  --bg-deep: #0a0a0a;
+  --surface-smoke: #252525;
+  --surface-elevated: #333333;
+  --surface-card: #121212;
+  --surface-glass: rgba(20, 20, 20, 0.72);
+  --surface-glass-strong: rgba(37, 37, 37, 0.52);
+
+  --text-primary: #f5f5f5;
+  --text-muted: #a3a3a3;
+  --text-ash: #777777;
+
+  --accent-cherry: #d7193f;
+  --accent-cherry-deep: #a80f30;
+  --accent-cherry-glow: rgba(215, 25, 63, 0.22);
+  --accent-cherry-border: rgba(215, 25, 63, 0.42);
+
+  /* Borders & Dividers */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-smoke: rgba(255, 255, 255, 0.14);
+  --border-strong: rgba(255, 255, 255, 0.22);
+
+  /* Shadows & Depth */
+  --shadow-card: 0 24px 60px -16px rgba(0, 0, 0, 0.85);
+  --shadow-floating: 0 32px 80px -20px rgba(0, 0, 0, 0.92), 0 0 42px -12px var(--accent-cherry-glow);
+  --shadow-cherry: 0 10px 30px -8px rgba(215, 25, 63, 0.45);
+
+  /* Radius & Motion */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --duration-fast: 150ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+}
+
+@theme inline {
+  --color-background: var(--bg-jet);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-jet);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+/* Smoke-inspired atmospheric backdrop */
+.bg-smoke-stage {
+  background:
+    radial-gradient(65% 45% at 72% 18%, var(--accent-cherry-glow) 0%, transparent 65%),
+    radial-gradient(55% 50% at 22% 12%, rgba(51, 51, 51, 0.34) 0%, transparent 70%),
+    radial-gradient(70% 55% at 50% 95%, rgba(37, 37, 37, 0.25) 0%, transparent 72%),
+    var(--bg-jet);
+}
+
+.surface-card {
+  background: linear-gradient(160deg, rgba(37, 37, 37, 0.34) 0%, rgba(10, 10, 10, 0.94) 100%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-lg);
+}
+
+.surface-glass {
+  background: var(--surface-glass);
+  border: 1px solid var(--border-smoke);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* 3D Perspective Stage for Hero Composition */
+.hero-perspective {
+  perspective: 1400px;
+}
+
+.hero-tilt-plane {
+  transform: rotateY(-7deg) rotateX(4deg);
+  transform-style: preserve-3d;
+  transition: transform var(--duration-slow) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .hero-perspective:hover .hero-tilt-plane {
+    transform: rotateY(-3deg) rotateX(2deg) translateY(-3px);
+  }
+}
+
+@keyframes enterFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-enter {
+  animation: enterFadeUp var(--duration-slow) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-enter-delay {
+  animation: enterFadeUp var(--duration-slow) cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+
+/* Focus ring consistency */
+.focus-ring:focus-visible {
+  outline: 2px solid var(--accent-cherry);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .hero-tilt-plane,
+  .animate-enter,
+  .animate-enter-delay {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

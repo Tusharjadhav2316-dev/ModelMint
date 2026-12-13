@@ -2,31 +2,34 @@ import { Badge } from "@/components/ui/Badge";
 
 export function HeroVisual() {
   return (
-    <div className="hero-perspective relative mx-auto w-full max-w-[490px] py-4 sm:py-6">
-      {/* Smoke-inspired radial glow */}
+    <div className="hero-perspective relative mx-auto w-full max-w-[500px] py-6 sm:py-8">
+      {/* Breathing smoky radial lighting */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-4 rounded-full bg-[radial-gradient(circle_at_62%_38%,var(--accent-cherry-glow),rgba(51,51,51,0.22)_46%,transparent_72%)]"
+        className="animate-smoke-breathe pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle_at_60%_40%,var(--accent-cherry-glow),rgba(51,51,51,0.28)_48%,transparent_72%)]"
       />
 
-      {/* 3D tilted plane */}
-      <div className="hero-tilt-plane relative">
-        {/* Back smoke depth plate */}
+      <div className="hero-stage-3d relative">
+        {/* Back smoke depth plate moving on deeper Z-plane */}
         <div
           aria-hidden="true"
-          className="absolute inset-x-4 top-3 -bottom-3 rounded-[var(--radius-xl)] border border-[var(--border-subtle)] bg-[var(--bg-deep)] opacity-75"
-          style={{ transform: "translateZ(-24px)" }}
+          className="animate-hero-back absolute inset-x-3 top-2 -bottom-2 rounded-[var(--radius-xl)] border border-[var(--border-smoke)] bg-[linear-gradient(155deg,rgba(37,37,37,0.45)_0%,rgba(5,5,5,0.92)_100%)] opacity-85"
         />
 
-        {/* Main floating cost-analysis panel */}
-        <div className="surface-card relative overflow-hidden p-5 sm:p-6 shadow-[var(--shadow-floating)]">
-          {/* Top cherry-red illuminated hairline */}
+        {/* Main floating cost-analysis panel moving continuously forward & backward */}
+        <div className="animate-hero-main surface-card relative overflow-hidden p-5 shadow-[var(--shadow-floating)] sm:p-6">
+          {/* Top cherry-red illuminated edge */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-cherry)] to-transparent opacity-85"
+            className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent-cherry)] to-transparent opacity-90"
+          />
+          {/* Subtle top-right smoke sheen */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 rounded-full bg-[radial-gradient(circle,var(--accent-cherry-glow),transparent_70%)]"
           />
 
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+          <div className="relative flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
             <div className="flex items-center gap-2">
               <span
                 aria-hidden="true"
@@ -42,8 +45,8 @@ export function HeroVisual() {
           </div>
 
           {/* Primary KPIs */}
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
-            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-deep)] p-3.5">
+          <div className="relative mt-5 grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-deep)] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
               <p className="text-xs text-[var(--text-ash)]">Current Spend</p>
               <p className="mt-1 font-mono text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
                 $4,820
@@ -51,7 +54,7 @@ export function HeroVisual() {
               </p>
             </div>
 
-            <div className="rounded-[var(--radius-md)] border border-[var(--accent-cherry-border)] bg-[linear-gradient(155deg,var(--accent-cherry-glow)_0%,var(--bg-deep)_75%)] p-3.5">
+            <div className="rounded-[var(--radius-md)] border border-[var(--accent-cherry-border)] bg-[linear-gradient(155deg,var(--accent-cherry-glow)_0%,var(--bg-deep)_78%)] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
               <p className="text-xs text-[var(--text-muted)]">Potential Savings</p>
               <p className="mt-1 font-mono text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
                 -$2,690
@@ -62,8 +65,8 @@ export function HeroVisual() {
             </div>
           </div>
 
-          {/* Simple model-cost comparison */}
-          <div className="mt-5 space-y-2.5">
+          {/* Model-cost comparison bars */}
+          <div className="relative mt-5 space-y-2.5">
             <div className="flex items-center justify-between text-xs text-[var(--text-ash)]">
               <span>Example Model Comparison</span>
               <span className="font-mono">Illustrative $/mo</span>
@@ -82,7 +85,7 @@ export function HeroVisual() {
                 </div>
               </div>
 
-              <div className="rounded-[var(--radius-md)] border border-[var(--border-smoke)] bg-[rgba(37,37,37,0.34)] px-3.5 py-2.5">
+              <div className="rounded-[var(--radius-md)] border border-[var(--border-smoke)] bg-[rgba(37,37,37,0.38)] px-3.5 py-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-[var(--text-primary)]">
                     Optimized: Quality-Matched + Cache
@@ -97,7 +100,7 @@ export function HeroVisual() {
           </div>
 
           {/* Bottom status strip */}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[11px] text-[var(--text-ash)]">
+          <div className="relative mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[11px] text-[var(--text-ash)]">
             <span className="font-mono">Quality floor: Enforced</span>
             <span className="font-mono text-[var(--text-muted)]">
               Sample values &middot; Engine in Day 3
@@ -105,13 +108,12 @@ export function HeroVisual() {
           </div>
         </div>
 
-        {/* Floating layered accent chip */}
+        {/* Foreground floating accent chip moving forward toward the viewer */}
         <div
           aria-hidden="true"
-          className="surface-glass mt-3 flex items-center justify-between gap-3 rounded-[var(--radius-md)] px-3.5 py-2.5 text-xs shadow-[var(--shadow-card)] sm:ml-auto sm:mt-0 sm:w-fit sm:translate-x-3 sm:-translate-y-4"
-          style={{ transform: "translateZ(26px)" }}
+          className="animate-hero-chip surface-glass relative mt-3 flex w-fit items-center gap-2.5 rounded-[var(--radius-md)] px-3.5 py-2.5 text-xs shadow-[var(--shadow-floating)] sm:ml-auto sm:-mt-3 sm:mr-2"
         >
-          <span className="h-2 w-2 rounded-full bg-[var(--accent-cherry)]" />
+          <span className="h-2 w-2 rounded-full bg-[var(--accent-cherry)] shadow-[0_0_8px_var(--accent-cherry)]" />
           <span className="font-mono text-[var(--text-primary)]">
             Prefix Cache + Batch Eligible
           </span>

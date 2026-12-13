@@ -2,6 +2,11 @@ import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { Button, ButtonLink, buttonClasses } from "@/components/ui/Button";
 import { HeroVisual } from "@/components/landing/HeroVisual";
+import {
+  ArchitectureShowcase,
+  PipelineShowcase,
+  ProblemShowcase,
+} from "@/components/landing/LandingShowcases";
 
 afterEach(() => {
   cleanup();
@@ -44,5 +49,23 @@ describe("ModelMint Day 1 foundation smoke tests", () => {
     expect(screen.getByText("Cost Analysis Preview")).toBeTruthy();
     expect(screen.getByText("Illustrative Demo")).toBeTruthy();
     expect(screen.getByText(/Engine in Day 3/)).toBeTruthy();
+  });
+
+  it("renders all three architectural landing sections with expected headings", () => {
+    const { container } = render(
+      <div>
+        <ProblemShowcase />
+        <PipelineShowcase />
+        <ArchitectureShowcase />
+      </div>
+    );
+
+    expect(container.querySelector("#problem")).toBeTruthy();
+    expect(container.querySelector("#how-it-works")).toBeTruthy();
+    expect(container.querySelector("#features")).toBeTruthy();
+    expect(
+      screen.getByText(/More AI usage shouldn't mean uncontrolled API spending/i)
+    ).toBeTruthy();
+    expect(screen.getByText("Quality-Gated Deterministic Engine")).toBeTruthy();
   });
 });

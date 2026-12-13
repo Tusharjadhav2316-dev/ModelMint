@@ -7,8 +7,8 @@
   --surface-smoke: #252525;
   --surface-elevated: #333333;
   --surface-card: #121212;
-  --surface-glass: rgba(20, 20, 20, 0.72);
-  --surface-glass-strong: rgba(37, 37, 37, 0.52);
+  --surface-glass: rgba(20, 20, 20, 0.78);
+  --surface-glass-strong: rgba(37, 37, 37, 0.56);
 
   --text-primary: #f5f5f5;
   --text-muted: #a3a3a3;
@@ -26,7 +26,7 @@
 
   /* Shadows & Depth */
   --shadow-card: 0 24px 60px -16px rgba(0, 0, 0, 0.85);
-  --shadow-floating: 0 32px 80px -20px rgba(0, 0, 0, 0.92), 0 0 42px -12px var(--accent-cherry-glow);
+  --shadow-floating: 0 34px 90px -18px rgba(0, 0, 0, 0.95), 0 0 48px -10px var(--accent-cherry-glow);
   --shadow-cherry: 0 10px 30px -8px rgba(215, 25, 63, 0.45);
 
   /* Radius & Motion */
@@ -74,6 +74,32 @@ body {
   border-radius: var(--radius-lg);
 }
 
+/* Sculptural 3D beveled slab with bottom lip thickness */
+.slab-3d {
+  background: linear-gradient(165deg, rgba(37, 37, 37, 0.42) 0%, rgba(10, 10, 10, 0.96) 68%, rgba(5, 5, 5, 1) 100%);
+  border: 1px solid var(--border-smoke);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 12px 0 -4px rgba(15, 15, 15, 0.95),
+    0 28px 60px -18px rgba(0, 0, 0, 0.92);
+  border-radius: var(--radius-xl);
+  transition: transform var(--duration-base) cubic-bezier(0.22, 1, 0.36, 1),
+    border-color var(--duration-base) ease,
+    box-shadow var(--duration-base) ease;
+}
+
+@media (hover: hover) {
+  .slab-3d:hover {
+    transform: translateY(-4px);
+    border-color: var(--accent-cherry-border);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 16px 0 -4px rgba(15, 15, 15, 0.98),
+      0 34px 72px -18px rgba(0, 0, 0, 0.95),
+      0 0 36px -12px var(--accent-cherry-glow);
+  }
+}
+
 .surface-glass {
   background: var(--surface-glass);
   border: 1px solid var(--border-smoke);
@@ -81,21 +107,81 @@ body {
   -webkit-backdrop-filter: blur(10px);
 }
 
-/* 3D Perspective Stage for Hero Composition */
+/* Subtle architectural dot grid for 3D stage depth */
+.bg-micro-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* 3D Perspective Stage for Continuous Forward/Backward Motion */
 .hero-perspective {
-  perspective: 1400px;
+  perspective: 1150px;
 }
 
-.hero-tilt-plane {
-  transform: rotateY(-7deg) rotateX(4deg);
+.hero-stage-3d {
   transform-style: preserve-3d;
-  transition: transform var(--duration-slow) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (hover: hover) {
-  .hero-perspective:hover .hero-tilt-plane {
-    transform: rotateY(-3deg) rotateX(2deg) translateY(-3px);
+@keyframes heroMainPushPull {
+  0%,
+  100% {
+    transform: translate3d(0, 4px, -22px) rotateY(-9deg) rotateX(5deg) scale(0.975);
   }
+  50% {
+    transform: translate3d(-4px, -8px, 34px) rotateY(-3deg) rotateX(1.5deg) scale(1.025);
+  }
+}
+
+@keyframes heroBackPlateDepth {
+  0%,
+  100% {
+    transform: translate3d(10px, 10px, -54px) rotateY(-9deg) rotateX(5deg) scale(0.95);
+  }
+  50% {
+    transform: translate3d(2px, 2px, -18px) rotateY(-3deg) rotateX(1.5deg) scale(0.98);
+  }
+}
+
+@keyframes heroChipDepth {
+  0%,
+  100% {
+    transform: translate3d(6px, 0px, 14px) rotateY(-5deg);
+  }
+  50% {
+    transform: translate3d(-4px, -10px, 64px) rotateY(1deg);
+  }
+}
+
+@keyframes smokeBreathe {
+  0%,
+  100% {
+    opacity: 0.68;
+    transform: scale(0.95) translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06) translate3d(-6px, -6px, 0);
+  }
+}
+
+.animate-hero-main {
+  animation: heroMainPushPull 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hero-back {
+  animation: heroBackPlateDepth 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hero-chip {
+  animation: heroChipDepth 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-smoke-breathe {
+  animation: smokeBreathe 7.5s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @keyframes enterFadeUp {
@@ -127,9 +213,13 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .hero-tilt-plane,
+  .animate-hero-main,
+  .animate-hero-back,
+  .animate-hero-chip,
+  .animate-smoke-breathe,
   .animate-enter,
-  .animate-enter-delay {
+  .animate-enter-delay,
+  .slab-3d {
     animation: none !important;
     transform: none !important;
     transition: none !important;

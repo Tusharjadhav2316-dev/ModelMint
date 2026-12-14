@@ -22,12 +22,12 @@
   /* Borders & Dividers */
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-smoke: rgba(255, 255, 255, 0.14);
-  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-strong: rgba(255, 255, 255, 0.24);
 
   /* Shadows & Depth */
   --shadow-card: 0 24px 60px -16px rgba(0, 0, 0, 0.85);
-  --shadow-floating: 0 34px 90px -18px rgba(0, 0, 0, 0.95), 0 0 48px -10px var(--accent-cherry-glow);
-  --shadow-cherry: 0 10px 30px -8px rgba(215, 25, 63, 0.45);
+  --shadow-floating: 0 38px 95px -16px rgba(0, 0, 0, 0.96), 0 0 56px -10px var(--accent-cherry-glow);
+  --shadow-cherry: 0 12px 34px -8px rgba(215, 25, 63, 0.52);
 
   /* Radius & Motion */
   --radius-sm: 0.5rem;
@@ -62,26 +62,51 @@ body {
 .bg-smoke-stage {
   background:
     radial-gradient(65% 45% at 72% 18%, var(--accent-cherry-glow) 0%, transparent 65%),
-    radial-gradient(55% 50% at 22% 12%, rgba(51, 51, 51, 0.34) 0%, transparent 70%),
-    radial-gradient(70% 55% at 50% 95%, rgba(37, 37, 37, 0.25) 0%, transparent 72%),
+    radial-gradient(55% 50% at 22% 12%, rgba(51, 51, 51, 0.36) 0%, transparent 70%),
+    radial-gradient(70% 55% at 50% 95%, rgba(37, 37, 37, 0.26) 0%, transparent 72%),
     var(--bg-jet);
 }
 
-.surface-card {
-  background: linear-gradient(160deg, rgba(37, 37, 37, 0.34) 0%, rgba(10, 10, 10, 0.94) 100%);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-card);
-  border-radius: var(--radius-lg);
+/* 3D Perspective Receding Architectural Floor Grid */
+.hero-floor-3d {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(780px) rotateX(68deg) scale(1.65);
+  transform-origin: 50% 85%;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 58%, black 15%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 58%, black 15%, transparent 75%);
 }
 
-/* Sculptural 3D beveled slab with bottom lip thickness */
-.slab-3d {
-  background: linear-gradient(165deg, rgba(37, 37, 37, 0.42) 0%, rgba(10, 10, 10, 0.96) 68%, rgba(5, 5, 5, 1) 100%);
+/* Volumetric Smoke Plumes (zero expensive blur filters) */
+.smoke-plume-a {
+  background: radial-gradient(ellipse 65% 55% at 24% 38%, rgba(51, 51, 51, 0.42) 0%, rgba(37, 37, 37, 0.16) 45%, transparent 74%);
+}
+
+.smoke-plume-b {
+  background: radial-gradient(ellipse 58% 50% at 74% 46%, var(--accent-cherry-glow) 0%, rgba(168, 15, 48, 0.09) 42%, transparent 72%);
+}
+
+.surface-card {
+  background: linear-gradient(160deg, rgba(37, 37, 37, 0.38) 0%, rgba(10, 10, 10, 0.96) 100%);
   border: 1px solid var(--border-smoke);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 12px 0 -4px rgba(15, 15, 15, 0.95),
-    0 28px 60px -18px rgba(0, 0, 0, 0.92);
+    0 12px 0 -5px rgba(18, 18, 18, 0.96),
+    var(--shadow-card);
+  border-radius: var(--radius-lg);
+}
+
+/* Sculptural 3D beveled slab with physical extruded bottom edge */
+.slab-3d {
+  background: linear-gradient(165deg, rgba(37, 37, 37, 0.46) 0%, rgba(12, 12, 12, 0.97) 66%, rgba(5, 5, 5, 1) 100%);
+  border: 1px solid var(--border-smoke);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.03),
+    0 14px 0 -5px rgba(16, 16, 16, 0.98),
+    0 30px 64px -18px rgba(0, 0, 0, 0.94);
   border-radius: var(--radius-xl);
   transition: transform var(--duration-base) cubic-bezier(0.22, 1, 0.36, 1),
     border-color var(--duration-base) ease,
@@ -90,65 +115,105 @@ body {
 
 @media (hover: hover) {
   .slab-3d:hover {
-    transform: translateY(-4px);
+    transform: translateY(-5px);
     border-color: var(--accent-cherry-border);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      0 16px 0 -4px rgba(15, 15, 15, 0.98),
-      0 34px 72px -18px rgba(0, 0, 0, 0.95),
-      0 0 36px -12px var(--accent-cherry-glow);
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 18px 0 -5px rgba(16, 16, 16, 0.98),
+      0 36px 76px -18px rgba(0, 0, 0, 0.96),
+      0 0 40px -10px var(--accent-cherry-glow);
   }
 }
 
 .surface-glass {
-  background: var(--surface-glass);
-  border: 1px solid var(--border-smoke);
+  background: linear-gradient(155deg, rgba(37, 37, 37, 0.62) 0%, rgba(10, 10, 10, 0.88) 100%);
+  border: 1px solid var(--border-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 18px 36px -12px rgba(0, 0, 0, 0.9);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
-/* Subtle architectural dot grid for 3D stage depth */
+/* Subtle architectural dot grid */
 .bg-micro-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 22px 22px;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.085) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-/* 3D Perspective Stage for Continuous Forward/Backward Motion */
+/* 3D Perspective Stages */
 .hero-perspective {
-  perspective: 1150px;
+  perspective: 1050px;
 }
 
 .hero-stage-3d {
   transform-style: preserve-3d;
 }
 
+.prism-perspective {
+  perspective: 950px;
+}
+
+.prism-stack-3d {
+  transform: rotateX(11deg) rotateY(8deg);
+  transform-style: preserve-3d;
+  transition: transform var(--duration-slow) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .prism-perspective:hover .prism-stack-3d {
+    transform: rotateX(6deg) rotateY(4deg) translateY(-3px);
+  }
+}
+
+.report-tilt-3d {
+  transform: perspective(900px) rotateY(-6deg) rotateX(4deg);
+  transition: transform var(--duration-base) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  .slab-3d:hover .report-tilt-3d {
+    transform: perspective(900px) rotateY(-2deg) rotateX(1deg) translateY(-2px);
+  }
+}
+
 @keyframes heroMainPushPull {
   0%,
   100% {
-    transform: translate3d(0, 4px, -22px) rotateY(-9deg) rotateX(5deg) scale(0.975);
+    transform: translate3d(0px, 6px, -28px) rotateY(-10deg) rotateX(6deg) scale(0.965);
   }
   50% {
-    transform: translate3d(-4px, -8px, 34px) rotateY(-3deg) rotateX(1.5deg) scale(1.025);
+    transform: translate3d(-4px, -10px, 42px) rotateY(-2.5deg) rotateX(1.5deg) scale(1.035);
   }
 }
 
 @keyframes heroBackPlateDepth {
   0%,
   100% {
-    transform: translate3d(10px, 10px, -54px) rotateY(-9deg) rotateX(5deg) scale(0.95);
+    transform: translate3d(14px, 14px, -72px) rotateY(-10deg) rotateX(6deg) scale(0.93);
   }
   50% {
-    transform: translate3d(2px, 2px, -18px) rotateY(-3deg) rotateX(1.5deg) scale(0.98);
+    transform: translate3d(4px, 2px, -24px) rotateY(-2.5deg) rotateX(1.5deg) scale(0.975);
   }
 }
 
-@keyframes heroChipDepth {
+@keyframes heroChipFront {
   0%,
   100% {
-    transform: translate3d(6px, 0px, 14px) rotateY(-5deg);
+    transform: translate3d(8px, 2px, 18px) rotateY(-6deg);
   }
   50% {
-    transform: translate3d(-4px, -10px, 64px) rotateY(1deg);
+    transform: translate3d(-6px, -12px, 82px) rotateY(2deg) scale(1.04);
+  }
+}
+
+@keyframes heroChipTop {
+  0%,
+  100% {
+    transform: translate3d(-6px, 4px, 10px) rotateY(-6deg);
+  }
+  50% {
+    transform: translate3d(6px, -8px, 64px) rotateY(1deg) scale(1.03);
   }
 }
 
@@ -160,22 +225,27 @@ body {
   }
   50% {
     opacity: 1;
-    transform: scale(1.06) translate3d(-6px, -6px, 0);
+    transform: scale(1.08) translate3d(-8px, -8px, 0);
   }
 }
 
 .animate-hero-main {
-  animation: heroMainPushPull 6.5s ease-in-out infinite;
+  animation: heroMainPushPull 6.2s ease-in-out infinite;
   will-change: transform;
 }
 
 .animate-hero-back {
-  animation: heroBackPlateDepth 6.5s ease-in-out infinite;
+  animation: heroBackPlateDepth 6.2s ease-in-out infinite;
   will-change: transform;
 }
 
 .animate-hero-chip {
-  animation: heroChipDepth 6.5s ease-in-out infinite;
+  animation: heroChipFront 6.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-hero-chip-top {
+  animation: heroChipTop 6.2s ease-in-out infinite;
   will-change: transform;
 }
 
@@ -216,10 +286,13 @@ body {
   .animate-hero-main,
   .animate-hero-back,
   .animate-hero-chip,
+  .animate-hero-chip-top,
   .animate-smoke-breathe,
   .animate-enter,
   .animate-enter-delay,
-  .slab-3d {
+  .slab-3d,
+  .prism-stack-3d,
+  .report-tilt-3d {
     animation: none !important;
     transform: none !important;
     transition: none !important;

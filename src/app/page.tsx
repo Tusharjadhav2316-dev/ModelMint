@@ -16,21 +16,36 @@ export default function HomePage() {
       <Navbar />
 
       <main className="flex-1">
-        {/* Hero Section */}
+        {/* Hero Section with Unified 3D Perspective Floor & Volumetric Smoke */}
         <section className="relative overflow-hidden border-b border-[var(--border-subtle)]">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-24">
+          {/* 3D receding architectural floor plane */}
+          <div
+            aria-hidden="true"
+            className="hero-floor-3d pointer-events-none absolute inset-x-0 bottom-0 h-[360px] opacity-80"
+          />
+          {/* Volumetric dual smoke plumes spanning left & right columns */}
+          <div
+            aria-hidden="true"
+            className="smoke-plume-a pointer-events-none absolute inset-0"
+          />
+          <div
+            aria-hidden="true"
+            className="smoke-plume-b pointer-events-none absolute inset-0"
+          />
+
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-24">
             <div className="animate-enter space-y-6 lg:col-span-6">
-              <Badge variant="cherry">
+              <Badge variant="cherry" className="shadow-[0_0_24px_-6px_var(--accent-cherry-glow)]">
                 <span
                   aria-hidden="true"
-                  className="h-1.5 w-1.5 rounded-full bg-[var(--accent-cherry)]"
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--accent-cherry)] shadow-[0_0_8px_var(--accent-cherry)]"
                 />
                 <span>LLM Cost Intelligence Platform</span>
               </Badge>
 
-              <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]">
+              <h1 className="text-4xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-[3.4rem] lg:leading-[1.07]">
                 Your LLM Bill{" "}
-                <span className="text-[var(--accent-cherry)]">
+                <span className="bg-[linear-gradient(125deg,var(--accent-cherry)_0%,color-mix(in_srgb,var(--accent-cherry)_65%,var(--text-primary))_52%,var(--accent-cherry-deep)_100%)] bg-clip-text text-transparent">
                   Doesn&apos;t Have to Be
                 </span>{" "}
                 This High.

@@ -52,7 +52,7 @@ export function ProblemShowcase() {
             </div>
 
             {/* 3D Layered Token-Waste Prism */}
-            <div className="slab-3d bg-micro-grid relative overflow-hidden p-5 sm:p-6">
+            <div className="slab-3d bg-micro-grid prism-perspective relative overflow-hidden p-5 sm:p-6">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-10 -left-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,var(--accent-cherry-glow),transparent_70%)]"
@@ -66,9 +66,12 @@ export function ProblemShowcase() {
                 </span>
               </div>
 
-              <div className="relative mt-5 space-y-3">
+              <div className="prism-stack-3d relative mt-5 space-y-3 py-1">
                 {/* Layer 1 */}
-                <div className="rounded-[var(--radius-md)] border border-[var(--accent-cherry-border)] bg-[linear-gradient(135deg,var(--accent-cherry-glow)_0%,rgba(10,10,10,0.92)_85%)] p-3.5 shadow-[0_12px_24px_-12px_rgba(0,0,0,0.9)]">
+                <div
+                  className="rounded-[var(--radius-md)] border border-[var(--accent-cherry-border)] bg-[linear-gradient(135deg,var(--accent-cherry-glow)_0%,rgba(12,12,12,0.96)_85%)] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_28px_-12px_rgba(0,0,0,0.95)]"
+                  style={{ transform: "translateZ(24px)" }}
+                >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-[var(--text-primary)]">
                       Layer 01 &middot; Oversized Tier
@@ -78,12 +81,15 @@ export function ProblemShowcase() {
                     </span>
                   </div>
                   <div className="mt-2 h-1.5 w-full rounded-full bg-[var(--surface-smoke)]">
-                    <div className="h-full w-[78%] rounded-full bg-[var(--accent-cherry)]" />
+                    <div className="h-full w-[78%] rounded-full bg-[var(--accent-cherry)] shadow-[0_0_10px_var(--accent-cherry)]" />
                   </div>
                 </div>
 
                 {/* Layer 2 */}
-                <div className="rounded-[var(--radius-md)] border border-[var(--border-smoke)] bg-[rgba(37,37,37,0.42)] p-3.5 sm:translate-x-2">
+                <div
+                  className="rounded-[var(--radius-md)] border border-[var(--border-smoke)] bg-[linear-gradient(155deg,rgba(45,45,45,0.5)_0%,rgba(12,12,12,0.96)_90%)] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_24px_-12px_rgba(0,0,0,0.9)] sm:translate-x-2"
+                  style={{ transform: "translateZ(10px)" }}
+                >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-[var(--text-primary)]">
                       Layer 02 &middot; Uncached System Prefix
@@ -98,7 +104,10 @@ export function ProblemShowcase() {
                 </div>
 
                 {/* Layer 3 */}
-                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[rgba(10,10,10,0.9)] p-3.5 sm:translate-x-4">
+                <div
+                  className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[rgba(10,10,10,0.94)] p-3.5 shadow-[0_8px_18px_-10px_rgba(0,0,0,0.9)] sm:translate-x-4"
+                  style={{ transform: "translateZ(-4px)" }}
+                >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-[var(--text-muted)]">
                       Layer 03 &middot; Sync-Priced Async Jobs
@@ -489,7 +498,7 @@ export function ArchitectureShowcase() {
 
               {/* 3D Mini Shareable Card Preview */}
               <div className="md:col-span-6">
-                <div className="rounded-[var(--radius-md)] border border-[var(--border-smoke)] bg-[linear-gradient(155deg,rgba(37,37,37,0.36)_0%,var(--bg-jet)_85%)] p-4 shadow-[var(--shadow-floating)]">
+                <div className="report-tilt-3d rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[linear-gradient(155deg,rgba(45,45,45,0.44)_0%,var(--bg-jet)_86%)] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),var(--shadow-floating)]">
                   <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5 font-mono text-[11px]">
                     <span className="text-[var(--text-primary)]">/r/wk-84f2</span>
                     <span className="inline-flex items-center gap-1 text-[var(--accent-cherry)]">

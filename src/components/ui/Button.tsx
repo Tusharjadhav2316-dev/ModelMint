@@ -9,9 +9,9 @@ const BASE_CLASSES =
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--accent-cherry)] text-[var(--text-primary)] border border-[var(--accent-cherry-border)] shadow-[var(--shadow-cherry)] hover:bg-[var(--accent-cherry-deep)] active:translate-y-px",
+    "bg-[var(--accent-cherry)] bg-[linear-gradient(180deg,var(--accent-cherry)_0%,var(--accent-cherry-deep)_100%)] text-[var(--text-primary)] border border-[var(--accent-cherry-border)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_0_0_rgba(120,8,30,0.9),var(--shadow-cherry)] hover:brightness-110 active:translate-y-0.5 active:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_0_0_rgba(120,8,30,0.9)]",
   secondary:
-    "bg-[var(--surface-smoke)] text-[var(--text-primary)] border border-[var(--border-smoke)] hover:bg-[var(--surface-elevated)] hover:border-[var(--border-strong)]",
+    "bg-[linear-gradient(180deg,var(--surface-elevated)_0%,var(--surface-smoke)_100%)] text-[var(--text-primary)] border border-[var(--border-smoke)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_4px_0_0_rgba(10,10,10,0.95)] hover:border-[var(--border-strong)] hover:brightness-110 active:translate-y-0.5",
   ghost:
     "bg-transparent text-[var(--text-muted)] border border-transparent hover:text-[var(--text-primary)] hover:bg-[rgba(255,255,255,0.05)]",
 };

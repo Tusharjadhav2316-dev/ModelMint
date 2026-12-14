@@ -7,7 +7,8 @@ import { Pool } from "pg";
 
 /**
  * Reproducible real PostgreSQL integration tests for migrations, RLS,
- * concurrency, duplicate reservations, settlement overruns, and expiry.
+ * concurrency, duplicate reservations, settlement overruns, expiry,
+ * and regression coverage for SQL security review findings 1–8.
  *
  * These tests are explicitly skipped (pending) until TEST_DATABASE_URL
  * points to a real PostgreSQL / Supabase Postgres test database.
@@ -80,6 +81,23 @@ describe.skipIf(!TEST_DB_URL)(
     beforeAll(async () => {
       pool = new Pool({ connectionString: TEST_DB_URL });
 
+      // Finding 1 regression: test-only role bootstrap isolated from cloud migrations
+      await pool.query(`
+        DO $$
+        BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'anon') THEN
+            CREATE ROLE anon NOLOGIN;
+          END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'authenticated') THEN
+            CREATE ROLE authenticated NOLOGIN;
+          END IF;
+          IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'service_role') THEN
+            CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          END IF;
+        END
+        $$;
+      `);
+
       const migrationsDir = path.resolve(
         process.cwd(),
         "supabase",
@@ -96,7 +114,6 @@ describe.skipIf(!TEST_DB_URL)(
         await pool.query(sql);
       }
 
-      // Clean state for deterministic test run
       await pool.query(
         "TRUNCATE public.leads, public.reports, public.llm_usage, public.llm_budget_reservations, public.llm_daily_budget_state CASCADE;"
       );
@@ -108,11 +125,11 @@ describe.skipIf(!TEST_DB_URL)(
       }
     });
 
-    it("enforces nested allowlist schema & consent inside publish_public_report", async () => {
+    it("enforces nested allowlist, string/USD bounds, atomic idempotency & timestamp alignment", async () => {
       const idempotencyKey = crypto.randomUUID();
       const slug = `rpt_${crypto.randomBytes(8).toString("hex")}`;
 
-      // Unknown nested key must fail at database boundary
+      // Unknown top-level key rejected
       await expect(
         pool.query(
           "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
@@ -125,22 +142,62 @@ describe.skipIf(!TEST_DB_URL)(
         )
       ).rejects.toThrow();
 
-      // Valid snapshot publishes and replays idempotently
-      const res1 = await pool.query(
-        "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
-        [slug, JSON.stringify(makeSnapshot()), "2026-12-14", idempotencyKey]
-      );
-      expect(res1.rows[0].is_published).toBe(true);
-      expect(res1.rows[0].replayed).toBe(false);
+      // Finding 3 regression: whitespace strings and negative USD totals rejected at DB boundary
+      const badWhitespace = makeSnapshot();
+      badWhitespace.assumptions.routingSplitSource = "   ";
+      await expect(
+        pool.query(
+          "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
+          [slug, JSON.stringify(badWhitespace), "2026-12-14", idempotencyKey]
+        )
+      ).rejects.toThrow();
 
-      const res2 = await pool.query(
-        "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
-        [slug, JSON.stringify(makeSnapshot()), "2026-12-14", idempotencyKey]
+      const badNegative = makeSnapshot();
+      badNegative.workloads[0].topOptions[0].monthlyUsd = -10;
+      await expect(
+        pool.query(
+          "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
+          [slug, JSON.stringify(badNegative), "2026-12-14", idempotencyKey]
+        )
+      ).rejects.toThrow();
+
+      // Finding 2 regression: concurrent identical idempotency_key calls never crash with 23505
+      const snapshotJson = JSON.stringify(makeSnapshot());
+      const [r1, r2] = await Promise.all([
+        pool.query(
+          "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
+          [slug, snapshotJson, "2026-12-14", idempotencyKey]
+        ),
+        pool.query(
+          "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
+          [slug, snapshotJson, "2026-12-14", idempotencyKey]
+        ),
+      ]);
+
+      const replayFlags = [r1.rows[0].replayed, r2.rows[0].replayed].sort();
+      expect(replayFlags).toEqual([false, true]);
+      expect(r1.rows[0].slug).toBe(slug);
+      expect(r2.rows[0].slug).toBe(slug);
+
+      // Finding 8 regression: exact 90-day alignment from captured transaction timestamp
+      const diffCheck = await pool.query(
+        "SELECT (expires_at - created_at) = interval '90 days' AS exact_ttl FROM public.reports WHERE slug = $1",
+        [slug]
       );
-      expect(res2.rows[0].replayed).toBe(true);
+      expect(diffCheck.rows[0].exact_ttl).toBe(true);
+
+      // Finding 2 regression: reusing idempotency_key with a different payload must fail
+      const alteredSnapshot = makeSnapshot();
+      alteredSnapshot.summary.currentMonthlyUsd = 9999;
+      await expect(
+        pool.query(
+          "SELECT * FROM public.publish_public_report($1, $2::jsonb, $3, now(), $4, 90)",
+          [slug, JSON.stringify(alteredSnapshot), "2026-12-14", idempotencyKey]
+        )
+      ).rejects.toThrow();
     });
 
-    it("enforces RLS for anon and authenticated roles across all tables and RPCs", async () => {
+    it("enforces RLS, column-level grants, and strengthened leads email check", async () => {
       const publishedSlug = `pub_${crypto.randomBytes(8).toString("hex")}`;
       const expiredSlug = `exp_${crypto.randomBytes(8).toString("hex")}`;
       const deletedSlug = `del_${crypto.randomBytes(8).toString("hex")}`;
@@ -167,6 +224,23 @@ describe.skipIf(!TEST_DB_URL)(
         [deletedSlug, JSON.stringify(makeSnapshot()), crypto.randomUUID()]
       );
 
+      // Finding 6 regression: malformed emails rejected at DB constraint level
+      await expect(
+        pool.query(
+          `INSERT INTO public.leads (idempotency_key, email, intent, consent)
+           VALUES ($1, 'ab@', 'report_email', true)`,
+          [crypto.randomUUID()]
+        )
+      ).rejects.toThrow();
+
+      await expect(
+        pool.query(
+          `INSERT INTO public.leads (idempotency_key, email, intent, consent)
+           VALUES ($1, 'user@domainwithoutdot', 'report_email', true)`,
+          [crypto.randomUUID()]
+        )
+      ).rejects.toThrow();
+
       await pool.query(
         `INSERT INTO public.leads (idempotency_key, email, intent, consent)
          VALUES ($1, 'private@example.com', 'report_email', true)`,
@@ -179,11 +253,19 @@ describe.skipIf(!TEST_DB_URL)(
           await client.query("BEGIN");
           await client.query(`SET LOCAL ROLE ${role}`);
 
+          // Explicit allowed column select succeeds on published non-expired/non-deleted row
           const visible = await client.query(
             "SELECT id, slug, public_snapshot, created_at, expires_at FROM public.reports WHERE slug = $1",
             [publishedSlug]
           );
           expect(visible.rowCount).toBe(1);
+
+          // Finding 5 regression: SELECT * blocked by column-level grant
+          await expect(
+            client.query("SELECT * FROM public.reports WHERE slug = $1", [
+              publishedSlug,
+            ])
+          ).rejects.toThrow();
 
           const expired = await client.query(
             "SELECT id FROM public.reports WHERE slug = $1",
@@ -219,12 +301,11 @@ describe.skipIf(!TEST_DB_URL)(
       }
     });
 
-    it("enforces $3.50/day cap under concurrent reservations and prevents duplicate/double settlement", async () => {
+    it("enforces $3.50/day cap under concurrency and handles cross-UTC-midnight duplicates", async () => {
       await pool.query(
         "TRUNCATE public.llm_usage, public.llm_budget_reservations, public.llm_daily_budget_state CASCADE;"
       );
 
-      // 10 concurrent reservations of $0.50 each against $3.50 cap -> max 7 approved
       const requests = Array.from({ length: 10 }, (_, i) =>
         pool.query(
           "SELECT * FROM public.reserve_ai_budget($1, 0.50, 60, 'google', 'gemini-2.5-flash')",
@@ -240,20 +321,32 @@ describe.skipIf(!TEST_DB_URL)(
       expect(rejected).toHaveLength(3);
       expect(rejected[0].rows[0].code).toBe("DAILY_CAP_EXCEEDED");
 
-      // Zero orphan llm_usage rows on rejected requests
       const usageCount = await pool.query(
         "SELECT count(*)::int AS cnt FROM public.llm_usage"
       );
       expect(usageCount.rows[0].cnt).toBe(7);
 
-      // Duplicate request_id rejected
       const dup = await pool.query(
         "SELECT * FROM public.reserve_ai_budget('conc-req-0', 0.10, 60, 'google', 'gemini-2.5-flash')"
       );
       expect(dup.rows[0].approved).toBe(false);
       expect(dup.rows[0].code).toBe("DUPLICATE_REQUEST_ID");
 
-      // Settle once succeeds; second settlement rejected
+      // Finding 4 regression: cross-UTC-midnight duplicate returns originating date & budget cleanly
+      await pool.query(
+        `INSERT INTO public.llm_budget_reservations (request_id, reservation_date, reserved_amount_usd, status, expires_at)
+         VALUES ('yest-req', ((now() AT TIME ZONE 'UTC')::date - 1), 1.00, 'settled', now() - interval '1 hour')`
+      );
+      const crossDayDup = await pool.query(
+        "SELECT * FROM public.reserve_ai_budget('yest-req', 0.10, 60, 'google', 'gemini-2.5-flash')"
+      );
+      expect(crossDayDup.rows[0].approved).toBe(false);
+      expect(crossDayDup.rows[0].code).toBe("DUPLICATE_REQUEST_ID");
+      expect(Number(crossDayDup.rows[0].remaining_daily_budget_usd)).toBeCloseTo(
+        2.5,
+        5
+      );
+
       const settle1 = await pool.query(
         "SELECT * FROM public.settle_ai_budget('conc-req-0', 0.25, 1000, 400)"
       );
@@ -265,19 +358,31 @@ describe.skipIf(!TEST_DB_URL)(
       expect(settle2.rows[0].settled).toBe(false);
       expect(settle2.rows[0].code).toBe("ALREADY_SETTLED");
 
-      // Release frees balance
       const rel = await pool.query(
         "SELECT * FROM public.release_ai_budget('conc-req-1')"
       );
       expect(rel.rows[0].released).toBe(true);
+
+      // Finding 7 regression: ALREADY_RELEASED returns accurate non-zero daily total & remaining budget
+      const settleReleased = await pool.query(
+        "SELECT * FROM public.settle_ai_budget('conc-req-1', 0.10, 100, 50)"
+      );
+      expect(settleReleased.rows[0].settled).toBe(false);
+      expect(settleReleased.rows[0].code).toBe("ALREADY_RELEASED");
+      expect(Number(settleReleased.rows[0].daily_total_usd)).toBeGreaterThan(0);
+      expect(
+        Number(settleReleased.rows[0].remaining_daily_budget_usd)
+      ).toBeGreaterThan(0);
     });
 
-    it("handles expiry transitions and settlement overruns without clamping true cost", async () => {
+    it("handles expiry transitions with accurate telemetry and settlement overruns without clamping", async () => {
       await pool.query(
         "TRUNCATE public.llm_usage, public.llm_budget_reservations, public.llm_daily_budget_state CASCADE;"
       );
 
-      // Expire path
+      await pool.query(
+        "SELECT * FROM public.reserve_ai_budget('active-req', 1.00, 60, 'google', 'gemini-2.5-flash')"
+      );
       await pool.query(
         "SELECT * FROM public.reserve_ai_budget('exp-req', 0.50, 10, 'google', 'gemini-2.5-flash')"
       );
@@ -289,29 +394,34 @@ describe.skipIf(!TEST_DB_URL)(
       );
       expect(expiredCnt.rows[0].cnt).toBe(1);
 
+      // Finding 7 regression: RESERVATION_EXPIRED returns accurate daily_total_usd (1.00) and remaining (2.50)
       const settleExpired = await pool.query(
         "SELECT * FROM public.settle_ai_budget('exp-req', 0.10, 100, 50)"
       );
       expect(settleExpired.rows[0].settled).toBe(false);
       expect(settleExpired.rows[0].code).toBe("RESERVATION_EXPIRED");
+      expect(Number(settleExpired.rows[0].daily_total_usd)).toBeCloseTo(1.0, 5);
+      expect(
+        Number(settleExpired.rows[0].remaining_daily_budget_usd)
+      ).toBeCloseTo(2.5, 5);
 
-      // Overrun path: reserve $3.40, settle $3.80 -> preserve true cost, return SETTLEMENT_CAP_EXCEEDED, block subsequent day calls
+      // Overrun path: active 1.00 + reserve 2.40 + settle 2.80 = 3.80 > 3.50
       const rOver = await pool.query(
-        "SELECT * FROM public.reserve_ai_budget('over-req', 3.40, 60, 'google', 'gemini-2.5-flash')"
+        "SELECT * FROM public.reserve_ai_budget('over-req', 2.40, 60, 'google', 'gemini-2.5-flash')"
       );
       expect(rOver.rows[0].approved).toBe(true);
 
       const sOver = await pool.query(
-        "SELECT * FROM public.settle_ai_budget('over-req', 3.80, 9000, 3000)"
+        "SELECT * FROM public.settle_ai_budget('over-req', 2.80, 9000, 3000)"
       );
       expect(sOver.rows[0].settled).toBe(false);
       expect(sOver.rows[0].code).toBe("SETTLEMENT_CAP_EXCEEDED");
-      expect(Number(sOver.rows[0].actual_amount_usd)).toBeCloseTo(3.8, 5);
+      expect(Number(sOver.rows[0].actual_amount_usd)).toBeCloseTo(2.8, 5);
 
       const usageRow = await pool.query(
         "SELECT actual_cost_usd, status FROM public.llm_usage WHERE request_id = 'over-req'"
       );
-      expect(Number(usageRow.rows[0].actual_cost_usd)).toBeCloseTo(3.8, 5);
+      expect(Number(usageRow.rows[0].actual_cost_usd)).toBeCloseTo(2.8, 5);
       expect(usageRow.rows[0].status).toBe("failed_cap_exceeded");
 
       const blockedNext = await pool.query(

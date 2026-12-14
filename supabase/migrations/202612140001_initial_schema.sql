@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS public.leads (
   created_at timestamptz NOT NULL DEFAULT now(),
 
   CONSTRAINT leads_email_format_chk CHECK (
-    char_length(email) BETWEEN 3 AND 320 AND position('@' IN email) > 1
+    char_length(email) BETWEEN 5 AND 320
+    AND email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
   ),
   CONSTRAINT leads_company_len_chk CHECK (company IS NULL OR char_length(company) <= 160),
   CONSTRAINT leads_role_len_chk CHECK (role IS NULL OR char_length(role) <= 120),

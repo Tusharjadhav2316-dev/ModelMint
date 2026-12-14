@@ -193,6 +193,36 @@ describe("Database boundary unit & allowlist validation tests", () => {
     ).toBe(false);
   });
 
+  it("rejects empty/whitespace strings, negative USD amounts, and malformed lead emails", () => {
+    const emptyAssumption = makeValidSnapshot();
+    emptyAssumption.assumptions.routingSplitSource = "   ";
+    expect(PublicReportSnapshotSchema.safeParse(emptyAssumption).success).toBe(
+      false
+    );
+
+    const negativeSummary = makeValidSnapshot();
+    negativeSummary.summary.currentMonthlyUsd = -1;
+    expect(PublicReportSnapshotSchema.safeParse(negativeSummary).success).toBe(
+      false
+    );
+
+    const negativeOption = makeValidSnapshot();
+    negativeOption.workloads[0].topOptions[0].monthlyUsd = -5;
+    expect(PublicReportSnapshotSchema.safeParse(negativeOption).success).toBe(
+      false
+    );
+
+    for (const badEmail of ["ab@", "user@domainwithoutdot", "bad email@test.com"]) {
+      expect(
+        CreateLeadInputSchema.safeParse({
+          idempotencyKey: "33333333-3333-4333-8333-333333333333",
+          email: badEmail,
+          consent: true,
+        }).success
+      ).toBe(false);
+    }
+  });
+
   it("fails clearly when required Supabase environment variables are missing", () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

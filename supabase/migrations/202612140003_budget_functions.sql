@@ -87,6 +87,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_today date := (pg_catalog.timezone('UTC', pg_catalog.now()))::date;
+  v_existing_date date;
   v_daily_cap numeric(12,6);
   v_cap_exceeded_at timestamptz;
   v_active_total numeric(12,6) := 0;
@@ -116,6 +117,55 @@ BEGIN
     RETURN;
   END IF;
 
+  -- Check whether request_id already exists before acquiring any daily lock so
+  -- cross-UTC-midnight retries lock the originating reservation_date first.
+  SELECT r.reservation_date
+  INTO v_existing_date
+  FROM public.llm_budget_reservations AS r
+  WHERE r.request_id = p_request_id;
+
+  IF FOUND THEN
+    INSERT INTO public.llm_daily_budget_state (budget_date)
+    VALUES (v_existing_date)
+    ON CONFLICT (budget_date) DO NOTHING;
+
+    SELECT d.daily_cap_usd
+    INTO v_daily_cap
+    FROM public.llm_daily_budget_state AS d
+    WHERE d.budget_date = v_existing_date
+    FOR UPDATE;
+
+    PERFORM public.expire_ai_reservations(v_existing_date);
+
+    SELECT *
+    INTO v_existing
+    FROM public.llm_budget_reservations AS r
+    WHERE r.request_id = p_request_id
+    FOR UPDATE;
+
+    SELECT COALESCE(SUM(
+      CASE
+        WHEN r.status = 'reserved' THEN r.reserved_amount_usd
+        WHEN r.status = 'settled' THEN COALESCE(r.actual_amount_usd, r.reserved_amount_usd)
+        ELSE 0
+      END
+    ), 0)
+    INTO v_active_total
+    FROM public.llm_budget_reservations AS r
+    WHERE r.reservation_date = v_existing_date;
+
+    RETURN QUERY SELECT
+      false,
+      'DUPLICATE_REQUEST_ID'::text,
+      v_existing.id,
+      v_existing.reservation_date,
+      v_existing.reserved_amount_usd,
+      GREATEST(0::numeric, v_daily_cap - v_active_total),
+      v_daily_cap,
+      v_existing.expires_at;
+    RETURN;
+  END IF;
+
   -- Lock today's daily state anchor first (prevents empty-table concurrency gap)
   INSERT INTO public.llm_daily_budget_state (budget_date)
   VALUES (v_today)
@@ -130,7 +180,7 @@ BEGIN
   -- Explicitly transition expired reservations before accounting
   PERFORM public.expire_ai_reservations(v_today);
 
-  -- Reject duplicate request_id without reserving twice or mutating llm_usage
+  -- Re-check duplicate request_id under today's lock for same-day concurrent retries
   SELECT *
   INTO v_existing
   FROM public.llm_budget_reservations AS r
@@ -147,7 +197,7 @@ BEGIN
     ), 0)
     INTO v_active_total
     FROM public.llm_budget_reservations AS r
-    WHERE r.reservation_date = v_today;
+    WHERE r.reservation_date = v_existing.reservation_date;
 
     RETURN QUERY SELECT
       false,
@@ -331,7 +381,23 @@ BEGIN
   END IF;
 
   IF v_res.status = 'released' THEN
-    RETURN QUERY SELECT false, 'ALREADY_RELEASED'::text, 0::numeric, 0::numeric, 0::numeric;
+    SELECT COALESCE(SUM(
+      CASE
+        WHEN r.status = 'reserved' THEN r.reserved_amount_usd
+        WHEN r.status = 'settled' THEN COALESCE(r.actual_amount_usd, r.reserved_amount_usd)
+        ELSE 0
+      END
+    ), 0)
+    INTO v_new_total
+    FROM public.llm_budget_reservations AS r
+    WHERE r.reservation_date = v_res_date;
+
+    RETURN QUERY SELECT
+      false,
+      'ALREADY_RELEASED'::text,
+      0::numeric,
+      v_new_total,
+      GREATEST(0::numeric, v_daily_cap - v_new_total);
     RETURN;
   END IF;
 
@@ -347,7 +413,23 @@ BEGIN
         AND u.status = 'reserved';
     END IF;
 
-    RETURN QUERY SELECT false, 'RESERVATION_EXPIRED'::text, 0::numeric, 0::numeric, 0::numeric;
+    SELECT COALESCE(SUM(
+      CASE
+        WHEN r.status = 'reserved' THEN r.reserved_amount_usd
+        WHEN r.status = 'settled' THEN COALESCE(r.actual_amount_usd, r.reserved_amount_usd)
+        ELSE 0
+      END
+    ), 0)
+    INTO v_new_total
+    FROM public.llm_budget_reservations AS r
+    WHERE r.reservation_date = v_res_date;
+
+    RETURN QUERY SELECT
+      false,
+      'RESERVATION_EXPIRED'::text,
+      0::numeric,
+      v_new_total,
+      GREATEST(0::numeric, v_daily_cap - v_new_total);
     RETURN;
   END IF;
 
@@ -548,13 +630,13 @@ BEGIN
   END IF;
 
   IF pg_catalog.jsonb_typeof(p_snapshot->'catalogVersion') <> 'string'
-     OR pg_catalog.char_length(pg_catalog.btrim(p_snapshot->>'catalogVersion')) = 0 THEN
-    RAISE EXCEPTION 'public_snapshot.catalogVersion must be a non-empty string';
+     OR pg_catalog.char_length(pg_catalog.btrim(p_snapshot->>'catalogVersion')) NOT BETWEEN 1 AND 60 THEN
+    RAISE EXCEPTION 'public_snapshot.catalogVersion must be a non-empty string (<= 60 chars)';
   END IF;
 
   IF pg_catalog.jsonb_typeof(p_snapshot->'generatedAt') <> 'string'
-     OR pg_catalog.char_length(pg_catalog.btrim(p_snapshot->>'generatedAt')) = 0 THEN
-    RAISE EXCEPTION 'public_snapshot.generatedAt must be a non-empty string';
+     OR pg_catalog.char_length(pg_catalog.btrim(p_snapshot->>'generatedAt')) NOT BETWEEN 1 AND 64 THEN
+    RAISE EXCEPTION 'public_snapshot.generatedAt must be a non-empty string (<= 64 chars)';
   END IF;
 
   -- Nested summary strict allowlist (7 exact keys)
@@ -582,17 +664,20 @@ BEGIN
   END IF;
 
   IF pg_catalog.jsonb_typeof(v_summary->'currentMonthlyUsd') <> 'number'
+     OR (v_summary->>'currentMonthlyUsd')::numeric < 0
      OR pg_catalog.jsonb_typeof(v_summary->'verifiedOptimizedMonthlyUsd') <> 'number'
+     OR (v_summary->>'verifiedOptimizedMonthlyUsd')::numeric < 0
      OR pg_catalog.jsonb_typeof(v_summary->'verifiedMonthlySavingsUsd') <> 'number'
      OR pg_catalog.jsonb_typeof(v_summary->'verifiedSavingsPct') <> 'number'
      OR pg_catalog.jsonb_typeof(v_summary->'illustrativeMeterlineMonthlyUsd') <> 'number'
+     OR (v_summary->>'illustrativeMeterlineMonthlyUsd')::numeric < 0
      OR pg_catalog.jsonb_typeof(v_summary->'illustrativeMeterlineSavingsUsd') <> 'number'
      OR pg_catalog.jsonb_typeof(v_summary->'ctaTier') <> 'string'
      OR (v_summary->>'ctaTier') NOT IN ('meterline_consult', 'standard', 'price_alert') THEN
-    RAISE EXCEPTION 'public_snapshot.summary contains invalid field types or ctaTier';
+    RAISE EXCEPTION 'public_snapshot.summary contains invalid field types, negative totals, or invalid ctaTier';
   END IF;
 
-  -- Nested assumptions strict allowlist (4 exact keys)
+  -- Nested assumptions strict allowlist (4 exact keys, non-empty strings)
   v_assumptions := p_snapshot->'assumptions';
   IF pg_catalog.jsonb_typeof(v_assumptions) <> 'object' THEN
     RAISE EXCEPTION 'public_snapshot.assumptions must be an object';
@@ -614,17 +699,22 @@ BEGIN
   END IF;
 
   IF pg_catalog.jsonb_typeof(v_assumptions->'routingSplitSource') <> 'string'
+     OR pg_catalog.char_length(pg_catalog.btrim(v_assumptions->>'routingSplitSource')) NOT BETWEEN 1 AND 300
      OR pg_catalog.jsonb_typeof(v_assumptions->'cachingHitRateAssumption') <> 'string'
+     OR pg_catalog.char_length(pg_catalog.btrim(v_assumptions->>'cachingHitRateAssumption')) NOT BETWEEN 1 AND 300
      OR pg_catalog.jsonb_typeof(v_assumptions->'batchTurnaroundNote') <> 'string'
-     OR pg_catalog.jsonb_typeof(v_assumptions->'meterlineDiscountDisclaimer') <> 'string' THEN
-    RAISE EXCEPTION 'public_snapshot.assumptions values must be strings';
+     OR pg_catalog.char_length(pg_catalog.btrim(v_assumptions->>'batchTurnaroundNote')) NOT BETWEEN 1 AND 300
+     OR pg_catalog.jsonb_typeof(v_assumptions->'meterlineDiscountDisclaimer') <> 'string'
+     OR pg_catalog.char_length(pg_catalog.btrim(v_assumptions->>'meterlineDiscountDisclaimer')) NOT BETWEEN 1 AND 400 THEN
+    RAISE EXCEPTION 'public_snapshot.assumptions values must be non-empty strings within length bounds';
   END IF;
 
-  -- Nested workloads array & element strict allowlist (20 exact keys)
+  -- Nested workloads array & element strict allowlist (20 exact keys, 1..50 items)
   v_workloads := p_snapshot->'workloads';
   IF pg_catalog.jsonb_typeof(v_workloads) <> 'array'
-     OR pg_catalog.jsonb_array_length(v_workloads) < 1 THEN
-    RAISE EXCEPTION 'public_snapshot.workloads must be a non-empty array';
+     OR pg_catalog.jsonb_array_length(v_workloads) < 1
+     OR pg_catalog.jsonb_array_length(v_workloads) > 50 THEN
+    RAISE EXCEPTION 'public_snapshot.workloads must be an array of 1 to 50 items';
   END IF;
 
   FOR v_workload IN
@@ -666,12 +756,19 @@ BEGIN
     END IF;
 
     IF pg_catalog.jsonb_typeof(v_workload->'label') <> 'string'
+       OR pg_catalog.char_length(pg_catalog.btrim(v_workload->>'label')) NOT BETWEEN 1 AND 160
        OR pg_catalog.jsonb_typeof(v_workload->'taskType') <> 'string'
+       OR pg_catalog.char_length(pg_catalog.btrim(v_workload->>'taskType')) NOT BETWEEN 1 AND 80
        OR pg_catalog.jsonb_typeof(v_workload->'qualityRequirement') <> 'string'
+       OR pg_catalog.char_length(pg_catalog.btrim(v_workload->>'qualityRequirement')) NOT BETWEEN 1 AND 40
        OR pg_catalog.jsonb_typeof(v_workload->'currentModelName') <> 'string'
+       OR pg_catalog.char_length(pg_catalog.btrim(v_workload->>'currentModelName')) NOT BETWEEN 1 AND 120
        OR pg_catalog.jsonb_typeof(v_workload->'currentProvider') <> 'string'
+       OR pg_catalog.char_length(pg_catalog.btrim(v_workload->>'currentProvider')) NOT BETWEEN 1 AND 80
        OR pg_catalog.jsonb_typeof(v_workload->'recommendedModelName') <> 'string'
+       OR pg_catalog.char_length(pg_catalog.btrim(v_workload->>'recommendedModelName')) NOT BETWEEN 1 AND 120
        OR pg_catalog.jsonb_typeof(v_workload->'recommendedProvider') <> 'string'
+       OR pg_catalog.char_length(pg_catalog.btrim(v_workload->>'recommendedProvider')) NOT BETWEEN 1 AND 80
        OR pg_catalog.jsonb_typeof(v_workload->'monthlyRequests') <> 'number'
        OR (v_workload->>'monthlyRequests')::numeric <= 0
        OR pg_catalog.jsonb_typeof(v_workload->'avgInputTokens') <> 'number'
@@ -685,13 +782,15 @@ BEGIN
        OR (v_workload->>'batchEligiblePct')::numeric < 0
        OR (v_workload->>'batchEligiblePct')::numeric > 100
        OR pg_catalog.jsonb_typeof(v_workload->'currentMonthlyUsd') <> 'number'
+       OR (v_workload->>'currentMonthlyUsd')::numeric < 0
        OR pg_catalog.jsonb_typeof(v_workload->'verifiedOptimizedMonthlyUsd') <> 'number'
+       OR (v_workload->>'verifiedOptimizedMonthlyUsd')::numeric < 0
        OR pg_catalog.jsonb_typeof(v_workload->'verifiedSavingsUsd') <> 'number'
        OR pg_catalog.jsonb_typeof(v_workload->'downgradeDeltaUsd') <> 'number'
        OR pg_catalog.jsonb_typeof(v_workload->'routingDeltaUsd') <> 'number'
        OR pg_catalog.jsonb_typeof(v_workload->'cachingDeltaUsd') <> 'number'
        OR pg_catalog.jsonb_typeof(v_workload->'batchDeltaUsd') <> 'number' THEN
-      RAISE EXCEPTION 'Workload item contains invalid field types or out-of-range numbers';
+      RAISE EXCEPTION 'Workload item contains invalid strings, types, or out-of-range numbers';
     END IF;
 
     -- Nested topOptions array & element strict allowlist (5 exact keys)
@@ -719,12 +818,16 @@ BEGIN
       END IF;
 
       IF pg_catalog.jsonb_typeof(v_option->'modelName') <> 'string'
+         OR pg_catalog.char_length(pg_catalog.btrim(v_option->>'modelName')) NOT BETWEEN 1 AND 120
          OR pg_catalog.jsonb_typeof(v_option->'provider') <> 'string'
+         OR pg_catalog.char_length(pg_catalog.btrim(v_option->>'provider')) NOT BETWEEN 1 AND 80
          OR pg_catalog.jsonb_typeof(v_option->'monthlyUsd') <> 'number'
+         OR (v_option->>'monthlyUsd')::numeric < 0
          OR pg_catalog.jsonb_typeof(v_option->'qualityBand') <> 'string'
          OR (v_option->>'qualityBand') NOT IN ('basic', 'standard', 'high', 'frontier')
-         OR pg_catalog.jsonb_typeof(v_option->'tradeoffNote') <> 'string' THEN
-        RAISE EXCEPTION 'topOptions entry contains invalid field types or qualityBand';
+         OR pg_catalog.jsonb_typeof(v_option->'tradeoffNote') <> 'string'
+         OR pg_catalog.char_length(pg_catalog.btrim(v_option->>'tradeoffNote')) NOT BETWEEN 1 AND 400 THEN
+        RAISE EXCEPTION 'topOptions entry contains invalid strings, negative cost, or invalid qualityBand';
       END IF;
     END LOOP;
   END LOOP;
@@ -757,7 +860,9 @@ AS $$
 DECLARE
   v_existing public.reports%ROWTYPE;
   v_created public.reports%ROWTYPE;
+  v_now timestamptz := pg_catalog.now();
   v_expires_at timestamptz;
+  v_trimmed_catalog text;
 BEGIN
   IF p_slug IS NULL OR p_slug !~ '^[A-Za-z0-9_-]{12,32}$' THEN
     RAISE EXCEPTION 'Invalid public report slug format';
@@ -779,28 +884,14 @@ BEGIN
     RAISE EXCEPTION 'expires_in_days must be between 1 and 365';
   END IF;
 
+  v_trimmed_catalog := pg_catalog.btrim(p_catalog_version);
+
   -- Enforce complete nested allowlist schema at the database boundary
   PERFORM public.validate_public_snapshot(p_public_snapshot);
 
-  -- Idempotency check
-  SELECT *
-  INTO v_existing
-  FROM public.reports AS r
-  WHERE r.idempotency_key = p_idempotency_key;
+  v_expires_at := v_now + pg_catalog.make_interval(days => p_expires_in_days);
 
-  IF FOUND THEN
-    RETURN QUERY SELECT
-      v_existing.id,
-      v_existing.slug,
-      v_existing.is_published,
-      v_existing.created_at,
-      v_existing.expires_at,
-      true;
-    RETURN;
-  END IF;
-
-  v_expires_at := pg_catalog.now() + pg_catalog.make_interval(days => p_expires_in_days);
-
+  -- Atomic idempotent insert (prevents concurrent 23505 race on idempotency_key)
   INSERT INTO public.reports (
     slug,
     public_snapshot,
@@ -808,6 +899,7 @@ BEGIN
     consent_accepted_at,
     catalog_version,
     idempotency_key,
+    created_at,
     expires_at
   )
   VALUES (
@@ -815,19 +907,49 @@ BEGIN
     p_public_snapshot,
     true,
     p_consent_accepted_at,
-    pg_catalog.btrim(p_catalog_version),
+    v_trimmed_catalog,
     p_idempotency_key,
+    v_now,
     v_expires_at
   )
+  ON CONFLICT (idempotency_key) DO NOTHING
   RETURNING * INTO v_created;
 
+  IF FOUND THEN
+    RETURN QUERY SELECT
+      v_created.id,
+      v_created.slug,
+      v_created.is_published,
+      v_created.created_at,
+      v_created.expires_at,
+      false;
+    RETURN;
+  END IF;
+
+  -- Idempotency key already exists: verify payload matches before replaying
+  SELECT *
+  INTO v_existing
+  FROM public.reports AS r
+  WHERE r.idempotency_key = p_idempotency_key;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Idempotency conflict could not be resolved for key %', p_idempotency_key;
+  END IF;
+
+  IF v_existing.slug IS DISTINCT FROM p_slug
+     OR v_existing.catalog_version IS DISTINCT FROM v_trimmed_catalog
+     OR v_existing.public_snapshot IS DISTINCT FROM p_public_snapshot THEN
+    RAISE EXCEPTION 'Idempotency key % was already used with a different report payload', p_idempotency_key
+      USING ERRCODE = '23505';
+  END IF;
+
   RETURN QUERY SELECT
-    v_created.id,
-    v_created.slug,
-    v_created.is_published,
-    v_created.created_at,
-    v_created.expires_at,
-    false;
+    v_existing.id,
+    v_existing.slug,
+    v_existing.is_published,
+    v_existing.created_at,
+    v_existing.expires_at,
+    true;
 END;
 $$;
 

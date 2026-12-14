@@ -91,9 +91,10 @@ erDiagram
 - **RLS Enabled Everywhere**: `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` is applied to all five tables (`202612140002_rls_policies.sql`).
 - **`public.reports`**:
   - `anon` and `authenticated` hold column-restricted `SELECT (id, slug, public_snapshot, created_at, expires_at)` only—hiding `idempotency_key`, `consent_accepted_at`, and `deleted_at`.
+  - **PostgREST / Supabase Client Requirement**: Because column-level grants intentionally disallow `SELECT *`, any `anon` or `authenticated` query against `public.reports` (including PostgREST `/rest/v1/reports`) **must explicitly specify** `?select=id,slug,public_snapshot,created_at,expires_at` (as enforced in `src/lib/db/reports.ts`).
   - Policy `reports_public_read` permits `SELECT` strictly when `is_published = true AND deleted_at IS NULL AND expires_at > pg_catalog.now()`.
   - All `INSERT`, `UPDATE`, and `DELETE` privileges are revoked from `PUBLIC`, `anon`, and `authenticated`.
-  - Publishing happens exclusively through `public.publish_public_report(...)`, which validates `consent_accepted_at` and runs `public.validate_public_snapshot(...)` (a strict nested JSONB allowlist covering top-level, `summary`, `assumptions`, `workloads[]`, and `topOptions[]`).
+  - Publishing happens exclusively through `public.publish_public_report(...)`, which validates `consent_accepted_at`, uses atomic `INSERT ... ON CONFLICT (idempotency_key) DO NOTHING` (rejecting payload mismatches on reused idempotency keys), captures a single transaction timestamp for `created_at`/`expires_at`, and runs `public.validate_public_snapshot(...)` (strict nested JSONB allowlist covering top-level, `summary`, `assumptions`, `workloads[]`, and `topOptions[]`).
 - **`public.leads`, `public.llm_usage`, `public.llm_budget_reservations`, `public.llm_daily_budget_state`**:
   - All privileges revoked from `PUBLIC`, `anon`, and `authenticated`; zero permissive policies exist (default-deny).
 - **Hardened `SECURITY DEFINER` RPCs (`202612140003_budget_functions.sql`)**:

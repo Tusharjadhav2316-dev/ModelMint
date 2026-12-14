@@ -15,22 +15,9 @@ ALTER TABLE public.llm_usage ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.llm_budget_reservations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.llm_daily_budget_state ENABLE ROW LEVEL SECURITY;
 
--- Ensure Supabase roles exist in vanilla PostgreSQL test environments if needed
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'anon') THEN
-    CREATE ROLE anon NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'authenticated') THEN
-    CREATE ROLE authenticated NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'service_role') THEN
-    CREATE ROLE service_role NOLOGIN BYPASSRLS;
-  END IF;
-END
-$$;
-
 -- Revoke broad default privileges
+-- Note: anon, authenticated, and service_role are Supabase-managed roles.
+-- Non-Supabase local Postgres test suites must bootstrap those roles before applying this migration.
 REVOKE ALL ON TABLE public.reports FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.leads FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.llm_usage FROM PUBLIC, anon, authenticated;

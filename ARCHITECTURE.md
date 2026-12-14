@@ -1,6 +1,6 @@
 # ModelMint — Architecture Overview
 
-> **Status:** Day 1 Foundation (`2026-12-13`). Sections below explicitly distinguish **Implemented Today** from **Planned Milestones**.
+> **Status:** Day 2, Task 1 (`2026-12-14`). Database migrations, RLS, hardened budget RPCs, and Next.js Supabase wrappers are implemented; cloud migration execution and later Day 2–5 features remain pending.
 
 ---
 
@@ -18,10 +18,10 @@
 | UI & Styling | React 19, TypeScript, Tailwind CSS v4, CSS variables | **Implemented** |
 | Icons & Typography | `lucide-react`, `next/font/local` (`Plus Jakarta Sans`, `JetBrains Mono`) | **Implemented** |
 | Testing & Linting | Vitest, React Testing Library, ESLint (`eslint-config-next`) | **Implemented** |
-| Forms & Validation | React Hook Form, Zod, `localStorage` persistence | Planned (Day 2) |
+| Database & Validation | Supabase PostgreSQL (`@supabase/supabase-js`, `zod`, `server-only`, SQL migrations + RLS + atomic RPCs) | **Schema & Wrappers Implemented (Cloud Apply Pending)** |
+| Forms & Local State | React Hook Form, `localStorage` persistence | Planned (Day 2 Task 2+) |
 | AI Intake | Google Gemini API (server-side structured JSON extraction) | Planned (Day 2) |
-| Database | Supabase PostgreSQL with Row Level Security (RLS) | Planned (Day 2/4) |
-| Rate Limiting & Security | Upstash Redis, Cloudflare Turnstile, atomic Postgres AI budget | Planned (Day 2/4) |
+| Rate Limiting & Security | Upstash Redis, Cloudflare Turnstile | Planned (Day 2/4) |
 | Charts & Email | Recharts (lazy-loaded), Resend transactional email | Planned (Day 3/4) |
 | Hosting & CI | Vercel, GitHub Actions (`lint`, `typecheck`, `vitest`) | Planned (Day 4) |
 

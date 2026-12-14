@@ -28,3 +28,25 @@
 - Provision Supabase project, apply `001_init.sql` (including hardened atomic AI budget RPCs), and configure Upstash Redis + Resend sender verification.
 - Research and cite official pricing, caching, and batch documentation for all 6 providers (including Together AI) across 18+ models in `PRICING_SOURCES.md` and `MODEL_TIERS.md`.
 - Implement Feature 1 (multi-workload intake form with `localStorage` persistence) and Feature 2 (Gemini plain-English extraction with review gate and manual fallback), plus Day 2 automated tests.
+
+## Day 2 — 2026-12-14
+
+**Hours worked:** In progress (Task 1 completed ~1.0 hour)
+
+**Shipped today (Task 1 — Supabase & Database Foundation):**
+- Created versioned PostgreSQL migrations under `supabase/migrations/` (`202612140001_initial_schema.sql`, `202612140002_rls_policies.sql`, `202612140003_budget_functions.sql`) defining `reports`, `leads`, `llm_usage`, `llm_budget_reservations`, and `llm_daily_budget_state`.
+- Enabled least-privilege RLS across all five tables (column-restricted public `SELECT` on published non-expired/non-deleted `reports`; default-deny on `leads`, `llm_usage`, `llm_budget_reservations`, and `llm_daily_budget_state`).
+- Implemented hardened `SECURITY DEFINER SET search_path = ''` RPCs (`expire_ai_reservations`, `reserve_ai_budget`, `settle_ai_budget`, `release_ai_budget`, `validate_public_snapshot`, `publish_public_report`) with `service_role`-only `EXECUTE`, daily-state-row-first lock ordering, true unclipped overrun accounting (`SETTLEMENT_CAP_EXCEEDED`), and nested DB-boundary allowlist validation.
+- Installed `@supabase/supabase-js`, `zod`, `server-only`, and `pg` / `@types/pg`; added typed interfaces (`src/lib/types/database.ts`), Zod allowlist validation (`src/lib/db/validation.ts`), public/server Supabase clients (`src/lib/supabase/`), and typed DB/budget wrappers (`src/lib/db/`).
+- Added unit/allowlist tests (`tests/database-foundation.test.ts`), gated real PostgreSQL integration tests (`tests/database-postgres.integration.test.ts`), and `docs/DATABASE.md`.
+
+**Learned:**
+- Using a 1-row-per-UTC-date anchor (`llm_daily_budget_state`) prevents `READ COMMITTED` empty-table lock bypasses at UTC midnight, and keeping the same daily-state-row-first lock hierarchy in `expire_ai_reservations` eliminates races between expiry, release, and settlement.
+- `server-only` rejects imports outside React Server environments in Vitest `jsdom`, requiring explicit test mocking alongside runtime `typeof window !== "undefined"` checks.
+
+**Stuck on:**
+- Cloud Supabase migrations have not been applied yet (waiting for explicit confirmation after pasting project keys into `.env.local`), and real PostgreSQL integration tests remain pending `TEST_DATABASE_URL`.
+
+**Next (Day 2, Task 2+):**
+- Apply migrations to Supabase once confirmed and verify live PostgreSQL RLS + concurrency tests.
+- Complete verified pricing/quality catalog research (`PRICING_SOURCES.md`, `MODEL_TIERS.md`) and build Features 1 & 2.

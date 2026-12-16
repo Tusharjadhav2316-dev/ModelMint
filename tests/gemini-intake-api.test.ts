@@ -88,6 +88,39 @@ function makeGeminiApiResponse(
   });
 }
 
+function makeValidExtractionPayload() {
+  return {
+    workloads: [
+      {
+        name: "Settlement Test Workload",
+        provider: "openai",
+        modelId: "openai-gpt-6-luna",
+        monthlyRequests: 1000,
+        avgInputTokensPerRequest: 500,
+        avgOutputTokensPerRequest: 100,
+        taskType: "chat",
+        requiredQualityBand: "basic",
+        repeatedPrefixPercent: 0,
+        batchEligiblePercent: 0,
+        fieldSources: {
+          name: "explicit",
+          provider: "explicit",
+          modelId: "explicit",
+          monthlyRequests: "explicit",
+          avgInputTokensPerRequest: "explicit",
+          avgOutputTokensPerRequest: "explicit",
+          taskType: "explicit",
+          requiredQualityBand: "explicit",
+          repeatedPrefixPercent: "explicit",
+          batchEligiblePercent: "explicit",
+        },
+        notes: [],
+      },
+    ],
+    warnings: [],
+  };
+}
+
 function makeRouteRequest(body: unknown, ip = "203.0.113.10"): Request {
   return new Request("http://localhost:3000/api/workload/parse", {
     method: "POST",
@@ -938,5 +971,112 @@ describe("Phase 7 — Gemini natural-language workload extraction API", () => {
     );
 
     expect(extractedResult).toEqual(manualResult);
+  });
+
+  it("23. returns extraction only after successful budget settlement", async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      makeGeminiApiResponse(makeValidExtractionPayload(), {
+        promptTokenCount: 700,
+        candidatesTokenCount: 180,
+      }),
+    );
+
+    const response = await POST(
+      makeRouteRequest({ description: "1k chat requests on Luna" }),
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as WorkloadParseSuccessResponse;
+    expect(body.ok).toBe(true);
+    expect(body.drafts).toHaveLength(1);
+    expect(mockSettleAiBudget).toHaveBeenCalledTimes(1);
+    expect(mockReleaseAiBudget).not.toHaveBeenCalled();
+  });
+
+  it("24. fails closed when settlement returns an unsuccessful result", async () => {
+    mockSettleAiBudget.mockResolvedValueOnce({
+      settled: false,
+      code: "SETTLEMENT_CAP_EXCEEDED",
+      actualAmountUsd: 0.004,
+      dailyTotalUsd: 3.504,
+      remainingDailyBudgetUsd: 0,
+    });
+    global.fetch = vi.fn().mockResolvedValue(
+      makeGeminiApiResponse(makeValidExtractionPayload(), {
+        promptTokenCount: 700,
+        candidatesTokenCount: 180,
+      }),
+    );
+
+    const response = await POST(
+      makeRouteRequest({ description: "1k chat requests on Luna" }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(503);
+    expect(body.ok).toBe(false);
+    expect(body.code).toBe("BUDGET_UNAVAILABLE");
+    expect(body.retryable).toBe(false);
+    expect(body.error).toContain("usage accounting");
+    expect(mockSettleAiBudget).toHaveBeenCalledTimes(1);
+    expect(mockReleaseAiBudget).not.toHaveBeenCalled();
+  });
+
+  it("25. fails closed without leaking internals when settlement throws", async () => {
+    mockSettleAiBudget.mockRejectedValueOnce(
+      new Error("settlement failed with internal db detail"),
+    );
+    global.fetch = vi.fn().mockResolvedValue(
+      makeGeminiApiResponse(makeValidExtractionPayload(), {
+        promptTokenCount: 700,
+        candidatesTokenCount: 180,
+      }),
+    );
+
+    const response = await POST(
+      makeRouteRequest({ description: "1k chat requests on Luna" }),
+    );
+    const rawBody = await response.text();
+    const body = JSON.parse(rawBody);
+
+    expect(response.status).toBe(503);
+    expect(body.code).toBe("BUDGET_UNAVAILABLE");
+    expect(rawBody).not.toContain("internal db detail");
+    expect(rawBody).not.toContain(TEST_SECRET_API_KEY);
+    expect(mockSettleAiBudget).toHaveBeenCalledTimes(1);
+    expect(mockReleaseAiBudget).not.toHaveBeenCalled();
+  });
+
+  it("26. releases the reservation on Gemini network failure without settling", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+
+    const response = await POST(
+      makeRouteRequest({ description: "1k chat requests on Luna" }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(502);
+    expect(body.code).toBe("GEMINI_UPSTREAM_ERROR");
+    expect(mockReleaseAiBudget).toHaveBeenCalledTimes(1);
+    expect(mockSettleAiBudget).not.toHaveBeenCalled();
+  });
+
+  it("27. settles consumed tokens once for schema-invalid output without releasing or double-settling", async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      makeGeminiApiResponse(
+        { workloads: [], warnings: [] },
+        { promptTokenCount: 650, candidatesTokenCount: 90 },
+      ),
+    );
+
+    const response = await POST(
+      makeRouteRequest({ description: "1k chat requests on Luna" }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(422);
+    expect(body.code).toBe("EXTRACTION_INVALID");
+    expect(mockSettleAiBudget).toHaveBeenCalledTimes(1);
+    expect(mockReleaseAiBudget).not.toHaveBeenCalled();
   });
 });

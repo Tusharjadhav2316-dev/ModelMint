@@ -39,6 +39,7 @@ import type {
   WorkloadParseSuccessResponse,
   WorkloadProvenanceMap,
 } from "@/lib/types/ai";
+import type { BudgetSettlementResult } from "@/lib/types/database";
 import type { ProviderId } from "@/lib/types/catalog";
 import type { WorkloadItem } from "@/lib/types/workload";
 
@@ -426,6 +427,50 @@ async function safeReleaseBudget(requestId: string): Promise<void> {
   }
 }
 
+async function settleGeminiUsage(params: {
+  requestId: string;
+  inputTokens: number;
+  outputTokens: number;
+  actualAmountUsd: number;
+}): Promise<ExtractWorkloadsOutcome | null> {
+  let settlement: BudgetSettlementResult;
+  try {
+    settlement = await settleAiBudget({
+      requestId: params.requestId,
+      actualAmountUsd: params.actualAmountUsd,
+      inputTokens: params.inputTokens,
+      outputTokens: params.outputTokens,
+    });
+  } catch {
+    return makeErrorOutcome(
+      503,
+      "BUDGET_UNAVAILABLE",
+      "Gemini extraction completed, but AI usage accounting could not settle this request. Please retry or use manual entry.",
+      true,
+    );
+  }
+
+  if (settlement.settled) {
+    return null;
+  }
+
+  if (settlement.code === "SETTLEMENT_CAP_EXCEEDED") {
+    return makeErrorOutcome(
+      503,
+      "BUDGET_UNAVAILABLE",
+      "Gemini extraction completed, but usage accounting exceeded the daily AI safety cap. Manual entry remains available.",
+      false,
+    );
+  }
+
+  return makeErrorOutcome(
+    503,
+    "BUDGET_UNAVAILABLE",
+    "Gemini extraction completed, but AI usage accounting could not settle this request. Please retry or use manual entry.",
+    true,
+  );
+}
+
 export async function extractWorkloadsFromDescription(
   rawDescription: string,
 ): Promise<ExtractWorkloadsOutcome> {
@@ -577,20 +622,14 @@ export async function extractWorkloadsFromDescription(
       userDescriptionChars: description.length,
     });
     const actualAmountUsd = computeGeminiUsageCostUsd(fallbackTokens);
-    try {
-      await settleAiBudget({
-        requestId,
-        actualAmountUsd,
-        inputTokens: fallbackTokens.inputTokens,
-        outputTokens: fallbackTokens.outputTokens,
-      });
-    } catch {
-      return makeErrorOutcome(
-        503,
-        "BUDGET_UNAVAILABLE",
-        "Unable to record AI usage settlement safely.",
-        true,
-      );
+    const settlementFailure = await settleGeminiUsage({
+      requestId,
+      actualAmountUsd,
+      inputTokens: fallbackTokens.inputTokens,
+      outputTokens: fallbackTokens.outputTokens,
+    });
+    if (settlementFailure) {
+      return settlementFailure;
     }
 
     return makeErrorOutcome(
@@ -611,20 +650,14 @@ export async function extractWorkloadsFromDescription(
     outputTokens: tokens.outputTokens,
   });
 
-  try {
-    await settleAiBudget({
-      requestId,
-      actualAmountUsd,
-      inputTokens: tokens.inputTokens,
-      outputTokens: tokens.outputTokens,
-    });
-  } catch {
-    return makeErrorOutcome(
-      503,
-      "BUDGET_UNAVAILABLE",
-      "AI usage accounting could not settle this request. Please retry or use manual entry.",
-      true,
-    );
+  const settlementFailure = await settleGeminiUsage({
+    requestId,
+    actualAmountUsd,
+    inputTokens: tokens.inputTokens,
+    outputTokens: tokens.outputTokens,
+  });
+  if (settlementFailure) {
+    return settlementFailure;
   }
 
   const textOutput = extractGeminiJsonText(rawGeminiPayload);

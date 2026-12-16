@@ -37,6 +37,7 @@ export function Footer() {
           </Link>
           <Link
             href="/analyze"
+            prefetch={false}
             className="focus-ring rounded-[var(--radius-sm)] text-[var(--text-primary)] hover:text-[var(--accent-cherry)]"
           >
             Analyze Costs
@@ -52,7 +53,7 @@ export function Footer() {
               aria-hidden="true"
               className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent-cherry)]"
             />
-            <span>Deterministic cost modeling &middot; Day 1 Foundation</span>
+            <span>Deterministic cost modeling &middot; Live</span>
           </p>
         </div>
       </div>

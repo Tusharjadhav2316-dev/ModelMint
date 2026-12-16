@@ -58,7 +58,7 @@ export default function HomePage() {
               </p>
 
               <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
-                <ButtonLink href="/analyze" variant="primary" size="lg">
+                <ButtonLink href="/analyze" variant="primary" size="lg" prefetch={false}>
                   <span>Analyze Your Costs</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </ButtonLink>
@@ -116,11 +116,11 @@ export default function HomePage() {
                   <span className="text-[var(--accent-cherry)]">Build More.</span>
                 </h2>
                 <p className="mx-auto max-w-xl text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
-                  Prepare your workload breakdown now or inspect the analyzer
-                  workspace as ModelMint moves through its build milestones.
+                  Prepare your workload breakdown now or jump straight into
+                  the analyzer to see verified savings.
                 </p>
                 <div className="pt-2">
-                  <ButtonLink href="/analyze" variant="primary" size="lg">
+                  <ButtonLink href="/analyze" variant="primary" size="lg" prefetch={false}>
                     <span>Start Optimizing</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </ButtonLink>

@@ -48,7 +48,7 @@ describe("ModelMint Day 1 foundation smoke tests", () => {
 
     expect(screen.getByText("Cost Analysis Preview")).toBeTruthy();
     expect(screen.getByText("Illustrative Demo")).toBeTruthy();
-    expect(screen.getByText(/Engine in Day 3/)).toBeTruthy();
+    expect(screen.getByText(/Verified pricing engine/)).toBeTruthy();
   });
 
   it("renders all three architectural landing sections with expected headings", () => {

@@ -76,15 +76,18 @@
 - Documentation reconciliation: `ARCHITECTURE.md` updated to current implementation; `README.md` rewritten with accurate feature/env/test docs.
 
 **Verification evidence (this session):**
-- Safe Vitest suite (14 files, excluding `tests/database-postgres.integration.test.ts`): 120/120 passing.
+- Safe Vitest suite (excluding `tests/database-postgres.integration.test.ts`): 132 passed / 4 skipped across 15 files (skips are the gated Postgres integration suite — `TEST_DATABASE_URL` not configured).
 - `npm run typecheck`, `npm run lint`, `npm run build`: passing.
 - Anon-client read-only Supabase connectivity check: CONNECTION SUCCESS (2026-12-17).
-- CI YAML validated locally with a YAML parser; actionlint not installed; no remote GitHub Actions run confirmed yet.
+- CI YAML validated locally with a YAML parser; actionlint not installed.
+- Remote GitHub Actions confirmed: run on `4423062` completed **success** (run on `a1f2666` failed on a clean-checkout `LayoutProps` typecheck error, fixed by `4423062`).
 
 **Pending / known limitations:**
-- Cloud Supabase migration application not re-verified; live PostgreSQL integration tests not run (destructive by design).
+- Cloud Supabase schema is reachable via the anon client (read-only `reports` SELECT succeeded), but full migration parity and live PostgreSQL integration tests remain unverified (`TEST_DATABASE_URL` not configured; suite is destructive by design and must only run against an isolated test database).
 - Turnstile env vars documented but not wired into routes.
 - Upstash not configured locally (in-memory rate-limit fallback in use).
 - Resend not configured locally (`emailStatus: "unavailable"` path).
-- Vercel deployment and browser E2E testing pending.
-- GitHub Actions workflow authored but not yet confirmed by a remote run.
+- Gemini intake verified end-to-end post-audit: one controlled `POST /api/workload/parse` request returned HTTP 200 (`gemini-2.5-flash`) with provenance-tagged drafts after an earlier upstream HTTP 503 degraded gracefully (502 + manual fallback). Budget reserve/settle RPCs executed against the configured Supabase project.
+- Landing-page performance fix: `/analyze` links now use `prefetch={false}` so the heavy analyzer client bundle (incl. zod) is no longer downloaded on the landing page; obsolete "Day N" milestone copy replaced with live-feature labels.
+- Vercel deployment pending; production-report publish and lead-submit happy paths not exercised against the production database (would create real records).
+- Browser E2E partially complete; mobile Lighthouse performance remains below the 85 roadmap target under CPU-throttled emulation (see final audit report).

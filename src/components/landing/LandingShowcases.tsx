@@ -209,7 +209,7 @@ export function PipelineShowcase() {
                     STAGE 01
                   </span>
                   <Badge variant="subtle" className="font-mono text-[11px]">
-                    Intake launches Day 2
+                    Manual + AI Intake
                   </Badge>
                 </div>
 
@@ -252,7 +252,7 @@ export function PipelineShowcase() {
                     STAGE 02
                   </span>
                   <Badge variant="subtle" className="font-mono text-[11px]">
-                    Engine launches Day 3
+                    Deterministic Engine
                   </Badge>
                 </div>
 
@@ -296,7 +296,7 @@ export function PipelineShowcase() {
                     STAGE 03
                   </span>
                   <Badge variant="subtle" className="font-mono text-[11px]">
-                    Reports launch Day 4
+                    Shareable Reports
                   </Badge>
                 </div>
 
@@ -351,7 +351,7 @@ export function ArchitectureShowcase() {
             </h2>
           </div>
           <Badge variant="smoke" className="w-fit font-mono">
-            Day 1 Foundation Live
+            Full Pipeline Live
           </Badge>
         </div>
 
@@ -362,7 +362,7 @@ export function ArchitectureShowcase() {
             <div className="grid gap-6 md:grid-cols-12 md:items-center">
               <div className="space-y-3 md:col-span-6">
                 <Badge variant="cherry" className="font-mono text-[11px]">
-                  Day 3 Milestone
+                  Core Engine
                 </Badge>
                 <h3 className="text-xl font-semibold text-[var(--text-primary)]">
                   Quality-Gated Deterministic Engine
@@ -409,7 +409,7 @@ export function ArchitectureShowcase() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Badge variant="subtle" className="font-mono text-[11px]">
-                  Day 2 Milestone
+                  AI-Assisted Intake
                 </Badge>
                 <Sparkles
                   className="h-4 w-4 text-[var(--accent-cherry)]"
@@ -449,7 +449,7 @@ export function ArchitectureShowcase() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Badge variant="subtle" className="font-mono text-[11px]">
-                  Day 3 Milestone
+                  Cost Levers
                 </Badge>
                 <ShieldAlert
                   className="h-4 w-4 text-[var(--text-muted)]"
@@ -485,7 +485,7 @@ export function ArchitectureShowcase() {
             <div className="grid gap-6 md:grid-cols-12 md:items-center">
               <div className="space-y-3 md:col-span-6">
                 <Badge variant="subtle" className="font-mono text-[11px]">
-                  Day 4 Milestone
+                  Public Sharing
                 </Badge>
                 <h3 className="text-xl font-semibold text-[var(--text-primary)]">
                   Consent-Gated Public Reports

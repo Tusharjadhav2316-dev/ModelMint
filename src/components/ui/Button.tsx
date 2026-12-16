@@ -64,6 +64,7 @@ interface ButtonLinkProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   href: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  prefetch?: boolean;
   children: ReactNode;
 }
 
@@ -71,6 +72,7 @@ export function ButtonLink({
   href,
   variant = "primary",
   size = "md",
+  prefetch,
   className = "",
   children,
   ...props
@@ -78,6 +80,7 @@ export function ButtonLink({
   return (
     <Link
       href={href}
+      prefetch={prefetch}
       className={buttonClasses({ variant, size, className })}
       {...props}
     >

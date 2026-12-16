@@ -112,7 +112,7 @@ export function HeroVisual() {
           <div className="relative mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[11px] text-[var(--text-ash)]">
             <span className="font-mono">Quality floor: Enforced</span>
             <span className="font-mono text-[var(--text-muted)]">
-              Sample values &middot; Engine in Day 3
+              Sample values &middot; Verified pricing engine
             </span>
           </div>
         </div>

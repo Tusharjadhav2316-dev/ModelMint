@@ -1,6 +1,6 @@
 # ModelMint — Architecture Overview
 
-> **Status:** Current as of commit `735502b` (2026-12-17). Catalog, cost engine, workload editor, Gemini intake, results dashboard, public shareable reports, lead capture with Resend acknowledgement, and GitHub Actions CI are implemented. Cloud migration application status, live PostgreSQL integration tests, deployment, and browser E2E verification remain pending.
+> **Status:** Current as of commit `4423062` (2026-12-17). Catalog, cost engine, workload editor, Gemini intake, results dashboard, public shareable reports, lead capture with Resend acknowledgement, hardened Supabase env validation, and GitHub Actions CI (remote run green) are implemented. Cloud migration parity, live PostgreSQL integration tests, deployment, and full browser E2E verification remain pending.
 
 ---
 

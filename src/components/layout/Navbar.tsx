@@ -28,7 +28,7 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <ButtonLink href="/analyze" variant="primary" size="sm">
+          <ButtonLink href="/analyze" variant="primary" size="sm" prefetch={false}>
             <span>Analyze Your Costs</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </ButtonLink>

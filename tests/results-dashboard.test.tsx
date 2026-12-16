@@ -106,14 +106,15 @@ describe("Day 3 Phase 6 — Results Dashboard & Optimization Visualization", () 
     expect(screen.getByText("Routing Split Heuristic")).toBeTruthy();
     expect(screen.getByText("Prompt Cache & 24h Batch Heuristic")).toBeTruthy();
 
-    // High-savings portfolio (> $1,000/mo) triggers Meterline CTA placeholder
+    // High-savings portfolio (> $1,000/mo) triggers Meterline CTA linking to lead capture
     expect(
       screen.getByText(/High-Savings Portfolio \(> \$1,000\/mo\)/i),
     ).toBeTruthy();
-    const consultBtn = screen.getByRole("button", {
-      name: /Contact Meterline \(Coming in Day 4\)/i,
-    }) as HTMLButtonElement;
-    expect(consultBtn.disabled).toBe(true);
+    const consultLink = screen.getByRole("link", {
+      name: /Request Meterline consultation/i,
+    });
+    expect(consultLink.getAttribute("href")).toBe("#lead-capture");
+    expect(screen.getByText("Let's make your AI spend more efficient.")).toBeTruthy();
 
     // Top 3 alternatives must never list preview gemini-3.1-pro-preview as recommended
     expect(
@@ -156,10 +157,10 @@ describe("Day 3 Phase 6 — Results Dashboard & Optimization Visualization", () 
 
     // Baseline cost: 1M*$8 + 0.2M*$40 = $16.00 (< $50/mo) -> honest price-drop CTA
     expect(screen.getByText("Low Monthly Spend (< $50/mo)")).toBeTruthy();
-    const alertBtn = screen.getByRole("button", {
-      name: /Price-Drop Signup \(Coming in Day 4\)/i,
-    }) as HTMLButtonElement;
-    expect(alertBtn.disabled).toBe(true);
+    const alertLink = screen.getByRole("link", {
+      name: /Get price-drop alerts/i,
+    });
+    expect(alertLink.getAttribute("href")).toBe("#lead-capture");
 
     // Toggle off split routing and re-run analysis -> optimized spend updates
     const beforeSummary = evaluatePortfolio(lowSpendDraft, {

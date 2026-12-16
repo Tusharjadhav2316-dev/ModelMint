@@ -129,6 +129,19 @@ export const CreateLeadInputSchema = z
   })
   .strict();
 
+export const SubmitLeadRequestSchema = z
+  .object({
+    email: z.string().trim().email().max(320),
+    company: z.string().trim().min(1).max(160),
+    role: z.string().trim().min(1).max(120),
+    monthlySpendBand: MonthlySpendBandSchema,
+    intent: LeadIntentSchema.default("report_email"),
+    consent: z.literal(true),
+    idempotencyKey: z.string().uuid(),
+    reportSlug: ReportSlugSchema.optional(),
+  })
+  .strict();
+
 export const ReserveBudgetInputSchema = z
   .object({
     requestId: z.string().trim().min(1).max(128),

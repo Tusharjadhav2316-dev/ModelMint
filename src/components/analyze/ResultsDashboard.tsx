@@ -12,7 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import {
   formatPercent,
   formatSignedSavingsUsd,
@@ -22,6 +22,7 @@ import { OptimizationBreakdownChart } from "@/components/analyze/OptimizationBre
 import { WorkloadResultCard } from "@/components/analyze/WorkloadResultCard";
 import type { CachingPolicy, PortfolioCostAnalysis } from "@/lib/types/engine";
 import type { WorkloadItem } from "@/lib/types/workload";
+import { LeadCapturePanel } from "@/components/analyze/LeadCapturePanel";
 import { ShareReportPanel } from "@/components/analyze/ShareReportPanel";
 
 export interface AssumptionControlState {
@@ -283,6 +284,18 @@ export function ResultsDashboard({
         />
       )}
 
+      {isComplete && (
+        <LeadCapturePanel
+          intent={
+            portfolio.suggestedCtaTier === "meterline_consult"
+              ? "meterline_consult"
+              : portfolio.suggestedCtaTier === "price_alert"
+                ? "price_alert"
+                : "report_email"
+          }
+        />
+      )}
+
       {/* Optimization Breakdown Chart */}
       {!isUnavailable && <OptimizationBreakdownChart portfolio={portfolio} />}
 
@@ -535,19 +548,15 @@ export function ResultsDashboard({
                   $1,000/mo
                 </span>
                 . Meterline engineers can help validate quality-gated routing
-                and committed-capacity options. Lead capture integration is
-                scheduled for Day 4.
+                and committed-capacity options — request follow-up below.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="primary"
-              size="md"
-              disabled
-              className="shrink-0"
+            <a
+              href="#lead-capture"
+              className={`${buttonClasses({ variant: "primary" })} shrink-0`}
             >
-              <span>Contact Meterline (Coming in Day 4)</span>
-            </Button>
+              <span>Request Meterline consultation</span>
+            </a>
           </div>
         ) : portfolio.suggestedCtaTier === "price_alert" ? (
           <div className="surface-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -569,15 +578,12 @@ export function ResultsDashboard({
                   : "Your current spend is under $50/month, so switching models yields minimal net gain today. Get notified when official provider tiers drop."}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled
-              className="shrink-0"
+            <a
+              href="#lead-capture"
+              className={`${buttonClasses({ variant: "secondary" })} shrink-0`}
             >
-              <span>Price-Drop Signup (Coming in Day 4)</span>
-            </Button>
+              <span>Get price-drop alerts</span>
+            </a>
           </div>
         ) : (
           <div className="surface-card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
@@ -596,18 +602,23 @@ export function ResultsDashboard({
                   )}
                   /mo
                 </span>
-                . Shareable public reports and email delivery connect in Day 4.
+                . Share your verified optimization totals{" "}
+                <span className="font-mono text-[var(--text-primary)]">
+                  {formatSignedSavingsUsd(
+                    portfolio.totalVerifiedMonthlySavingsUsd,
+                  )}
+                  /mo
+                </span>{" "}
+                above, or publish a privacy-safe public report with the Share
+                report panel.
               </p>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              disabled
-              className="shrink-0"
+            <a
+              href="#lead-capture"
+              className={`${buttonClasses({ variant: "secondary" })} shrink-0`}
             >
-              <span>Save Report (Coming in Day 4)</span>
-            </Button>
+              <span>Get optimization follow-up</span>
+            </a>
           </div>
         )}
       </section>

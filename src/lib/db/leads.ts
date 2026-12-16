@@ -38,6 +38,25 @@ function mapLeadRow(row: RawLeadRow): Lead {
   };
 }
 
+const LEAD_COLUMNS =
+  "id, report_id, idempotency_key, email, company, role, monthly_spend_band, intent, consent, email_status, created_at";
+
+async function findLeadByIdempotencyKey(
+  supabase: SupabaseClient,
+  idempotencyKey: string
+): Promise<Lead | null> {
+  const { data, error } = await supabase
+    .from("leads")
+    .select(LEAD_COLUMNS)
+    .eq("idempotency_key", idempotencyKey)
+    .maybeSingle<RawLeadRow>();
+
+  if (error) {
+    throw new Error(`Failed to check existing lead: ${error.message}`);
+  }
+  return data ? mapLeadRow(data) : null;
+}
+
 export async function createPrivateLead(
   input: unknown,
   client?: SupabaseClient
@@ -45,20 +64,12 @@ export async function createPrivateLead(
   const parsed = CreateLeadInputSchema.parse(input);
   const supabase = client ?? createServerSupabaseClient();
 
-  const { data: existing, error: lookupError } = await supabase
-    .from("leads")
-    .select(
-      "id, report_id, idempotency_key, email, company, role, monthly_spend_band, intent, consent, email_status, created_at"
-    )
-    .eq("idempotency_key", parsed.idempotencyKey)
-    .maybeSingle<RawLeadRow>();
-
-  if (lookupError) {
-    throw new Error(`Failed to check existing lead: ${lookupError.message}`);
-  }
-
+  const existing = await findLeadByIdempotencyKey(
+    supabase,
+    parsed.idempotencyKey
+  );
   if (existing) {
-    return { lead: mapLeadRow(existing), replayed: true };
+    return { lead: existing, replayed: true };
   }
 
   const { data, error } = await supabase
@@ -73,14 +84,39 @@ export async function createPrivateLead(
       intent: parsed.intent,
       consent: parsed.consent,
     })
-    .select(
-      "id, report_id, idempotency_key, email, company, role, monthly_spend_band, intent, consent, email_status, created_at"
-    )
+    .select(LEAD_COLUMNS)
     .single<RawLeadRow>();
 
   if (error) {
+    // Concurrent submissions can race past the pre-check; the unique index on
+    // idempotency_key is the authoritative guard, so treat 23505 as a replay.
+    if (error.code === "23505") {
+      const replayed = await findLeadByIdempotencyKey(
+        supabase,
+        parsed.idempotencyKey
+      );
+      if (replayed) {
+        return { lead: replayed, replayed: true };
+      }
+    }
     throw new Error(`Failed to save private lead: ${error.message}`);
   }
 
   return { lead: mapLeadRow(data), replayed: false };
+}
+
+export async function updateLeadEmailStatus(
+  leadId: string,
+  emailStatus: Exclude<LeadEmailStatus, "not_requested">,
+  client?: SupabaseClient
+): Promise<void> {
+  const supabase = client ?? createServerSupabaseClient();
+  const { error } = await supabase
+    .from("leads")
+    .update({ email_status: emailStatus })
+    .eq("id", leadId);
+
+  if (error) {
+    throw new Error(`Failed to update lead email status: ${error.message}`);
+  }
 }

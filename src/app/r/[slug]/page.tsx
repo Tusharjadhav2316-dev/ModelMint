@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
+import { LeadCapturePanel } from "@/components/analyze/LeadCapturePanel";
 import {
   formatPercent,
   formatSignedSavingsUsd,
@@ -150,6 +151,7 @@ export default async function PublicReportPage({ params }: PageProps) {
           <Card><CardBody className="space-y-3"><h2 className="text-lg font-semibold text-white">Optimization techniques applied</h2><div className="flex flex-wrap gap-2">{techniques.length ? techniques.map((t) => <Badge key={t} variant="subtle">{t}</Badge>) : <Badge variant="subtle">No verified savings techniques applied</Badge>}</div></CardBody></Card>
           <Card><CardBody className="space-y-4"><h2 className="text-lg font-semibold text-white">Assumptions and methodology</h2><dl className="grid gap-4 text-sm sm:grid-cols-2"><div><dt className="text-xs text-smoke-400">Routing split</dt><dd className="mt-1 text-smoke-200">{a.routingSplitSource}</dd></div><div><dt className="text-xs text-smoke-400">Caching assumption</dt><dd className="mt-1 text-smoke-200">{a.cachingHitRateAssumption}</dd></div><div><dt className="text-xs text-smoke-400">Batch note</dt><dd className="mt-1 text-smoke-200">{a.batchTurnaroundNote}</dd></div><div><dt className="text-xs text-smoke-400">Catalog version</dt><dd className="mt-1 font-mono text-smoke-200">{snapshot.catalogVersion}</dd></div></dl><p className="text-sm text-smoke-300">Generated {snapshot.generatedAt.slice(0, 10)}. Results are catalog-priced estimates, not measured savings.</p></CardBody></Card>
           <div className="space-y-4"><h2 className="text-xl font-semibold text-white">Workload results</h2>{snapshot.workloads.map((workload) => <WorkloadCard key={workload.label} workload={workload} />)}</div>
+          <LeadCapturePanel reportSlug={report.slug} intent="report_email" />
           <Card><CardBody className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="text-lg font-semibold text-white">Analyze your own workload</h2><p className="mt-1 text-sm text-smoke-300">Run a private ModelMint analysis and publish your own privacy-safe report.</p></div><ButtonLink href="/analyze" variant="primary">Start analysis</ButtonLink></CardBody></Card>
         </section>
       </main>

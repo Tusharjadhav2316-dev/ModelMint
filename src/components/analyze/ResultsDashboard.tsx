@@ -21,6 +21,8 @@ import {
 import { OptimizationBreakdownChart } from "@/components/analyze/OptimizationBreakdownChart";
 import { WorkloadResultCard } from "@/components/analyze/WorkloadResultCard";
 import type { CachingPolicy, PortfolioCostAnalysis } from "@/lib/types/engine";
+import type { WorkloadItem } from "@/lib/types/workload";
+import { ShareReportPanel } from "@/components/analyze/ShareReportPanel";
 
 export interface AssumptionControlState {
   evaluationDate: string;
@@ -32,6 +34,8 @@ export interface AssumptionControlState {
 
 interface ResultsDashboardProps {
   portfolio: PortfolioCostAnalysis;
+  workloads: WorkloadItem[];
+  preferredWriteTtlExplicit: boolean;
   assumptions: AssumptionControlState;
   hasUnappliedAssumptionChanges: boolean;
   onAssumptionsChange: (next: AssumptionControlState) => void;
@@ -41,6 +45,8 @@ interface ResultsDashboardProps {
 
 export function ResultsDashboard({
   portfolio,
+  workloads,
+  preferredWriteTtlExplicit,
   assumptions,
   hasUnappliedAssumptionChanges,
   onAssumptionsChange,
@@ -267,6 +273,14 @@ export function ResultsDashboard({
             </div>
           </div>
         </section>
+      )}
+
+      {isComplete && (
+        <ShareReportPanel
+          workloads={workloads}
+          assumptions={assumptions}
+          preferredWriteTtlExplicit={preferredWriteTtlExplicit}
+        />
       )}
 
       {/* Optimization Breakdown Chart */}

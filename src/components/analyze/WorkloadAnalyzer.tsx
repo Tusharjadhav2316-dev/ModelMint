@@ -303,6 +303,8 @@ export function WorkloadAnalyzer() {
     return (
       <ResultsDashboard
         portfolio={analysisResult}
+        workloads={workloads}
+        preferredWriteTtlExplicit={ttlExplicitlyModified}
         assumptions={assumptions}
         hasUnappliedAssumptionChanges={hasUnappliedAssumptionChanges}
         onAssumptionsChange={handleAssumptionsChange}

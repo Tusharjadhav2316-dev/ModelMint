@@ -94,5 +94,10 @@ npm run lint
 npm run build
 ```
 
+GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm ci`, lint,
+typecheck, `test:run`, and `build` on pushes and pull requests to `main`. The
+build step uses CI-only placeholder Supabase values; no real secrets or live
+services are required.
+
 Do **not** run `tests/database-postgres.integration.test.ts` against the
 production Supabase project — it performs destructive operations.

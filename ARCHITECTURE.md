@@ -1,6 +1,6 @@
 # ModelMint — Architecture Overview
 
-> **Status:** Day 2, Task 1 (`2026-12-14`). Database migrations, RLS, hardened budget RPCs, and Next.js Supabase wrappers are implemented; cloud migration execution and later Day 2–5 features remain pending.
+> **Status:** Current as of commit `735502b` (2026-12-17). Catalog, cost engine, workload editor, Gemini intake, results dashboard, public shareable reports, lead capture with Resend acknowledgement, and GitHub Actions CI are implemented. Cloud migration application status, live PostgreSQL integration tests, deployment, and browser E2E verification remain pending.
 
 ---
 
@@ -10,68 +10,88 @@
 
 ---
 
-## 2. Approved Technology Stack
+## 2. Technology Stack
 
 | Layer | Technology | Status |
 | :--- | :--- | :--- |
-| Framework | Next.js 16 (`16.5.1`, App Router, `src/` directory) | **Implemented** |
+| Framework | Next.js 16.5.1 (App Router, Cache Components, `src/` directory) | **Implemented** |
 | UI & Styling | React 19, TypeScript, Tailwind CSS v4, CSS variables | **Implemented** |
 | Icons & Typography | `lucide-react`, `next/font/local` (`Plus Jakarta Sans`, `JetBrains Mono`) | **Implemented** |
 | Testing & Linting | Vitest, React Testing Library, ESLint (`eslint-config-next`) | **Implemented** |
-| Database & Validation | Supabase PostgreSQL (`@supabase/supabase-js`, `zod`, `server-only`, SQL migrations + RLS + atomic RPCs) | **Schema & Wrappers Implemented (Cloud Apply Pending)** |
-| Forms & Local State | React Hook Form, `localStorage` persistence | Planned (Day 2 Task 2+) |
-| AI Intake | Google Gemini API (server-side structured JSON extraction) | Planned (Day 2) |
-| Rate Limiting & Security | Upstash Redis, Cloudflare Turnstile | Planned (Day 2/4) |
-| Charts & Email | Recharts (lazy-loaded), Resend transactional email | Planned (Day 3/4) |
-| Hosting & CI | Vercel, GitHub Actions (`lint`, `typecheck`, `vitest`) | Planned (Day 4) |
+| Database & Validation | Supabase PostgreSQL (`@supabase/supabase-js`, `zod`, `server-only`, SQL migrations + RLS + atomic RPCs) | **Implemented (cloud apply unverified)** |
+| AI Intake | Google Gemini API (server-side structured JSON extraction) | **Implemented** |
+| Rate Limiting | Upstash Redis fixed-window with per-instance in-memory fallback | **Implemented** |
+| Email | Resend transactional API via server-side `fetch` (no SDK) | **Implemented** |
+| Bot Protection | Cloudflare Turnstile env vars documented | **Configured only — not wired into routes** |
+| Charts | Custom SVG/CSS breakdown chart (no chart library) | **Implemented** |
+| Hosting & CI | Vercel (planned), GitHub Actions CI (`ci.yml`) | **CI Implemented; deployment pending** |
 
 ---
 
-## 3. Initial Architecture & Application Routes
+## 3. Application Routes
 
-| Route | Purpose | Current Status |
+| Route | Purpose | Status |
 | :--- | :--- | :--- |
-| `/` | Server-rendered landing page with smoky 3D CSS hero visual | **Implemented (Day 1)** |
-| `/analyze` | Interactive workload builder, AI intake review, and results dashboard | **Placeholder Shell (Day 1)** — full intake & engine in Days 2–3 |
-| `/r/[slug]` | Consent-gated public shareable report + dynamic Open Graph image | Planned (Day 4) |
-| `/api/extract` | Server-side Gemini extraction with atomic daily budget guard | Planned (Day 2) |
-| `/api/reports` | Independent idempotent public report creation | Planned (Day 4) |
-| `/api/leads` | Optional idempotent lead capture + Resend email delivery | Planned (Day 4) |
-| `/api/alerts` | Honest price-drop alert subscription | Planned (Day 4) |
-| `/api/health` | Runtime capability & catalog version check | Planned (Day 4) |
+| `/` | Server-rendered landing page with CSS 3D hero visual | **Implemented** |
+| `/analyze` | Workload editor, Gemini intake review, assumptions controls, results dashboard | **Implemented** |
+| `/r/[slug]` | Public shareable optimization report (dynamic, per-request) | **Implemented** |
+| `/r/[slug]/opengraph-image` | Dynamic OG image rendered from public snapshot fields | **Implemented** |
+| `/not-found` | Shared not-found page (invalid/expired reports) | **Implemented** |
+| `POST /api/workload/parse` | Gemini workload extraction with budget reservation/settlement and IP rate limit | **Implemented** |
+| `POST /api/reports/publish` | Consent-gated idempotent public report publishing, IP rate limited | **Implemented** |
+| `POST /api/leads` | Lead capture, optional report association, Resend acknowledgement | **Implemented** |
+
+Not implemented (do not assume): `/api/extract`, `/api/reports` (GET), `/api/alerts`, `/api/health`.
 
 ---
 
-## 4. Frontend / Backend Separation
+## 4. Architecture
 
-- **Server Components by Default**: `/` and `/analyze` (placeholder) render on the server without unnecessary client JavaScript or heavy WebGL/Three.js bundles.
-- **Pure Client / Engine Separation (Planned)**: The deterministic cost engine (`src/lib/cost-engine/`) will be pure TypeScript with zero React, DOM, or database dependencies so it runs identically in the browser for instant interactive previews and on the server inside `POST /api/reports` for authoritative persistence.
-- **Strict Secret Boundary**: All third-party credentials (`GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `UPSTASH_REDIS_REST_TOKEN`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`) remain strictly server-side with no `NEXT_PUBLIC_` exposure.
+### Model catalog
+`src/lib/catalog/` contains verified pricing records, provider definitions, model quality tiers, and validation for six providers. Catalog version `2026-12-14` is stamped into published report snapshots.
+
+### Deterministic cost engine
+`src/lib/engine/costEngine.ts` is pure TypeScript (no React/DOM/DB). It applies quality-floor filtering, model downgrade, quality-aware routing split, prompt caching, and 24h batch levers, and enforces the accounting invariant `baseline − optimized ≡ Σ marginal levers`. It produces `complete`, `partial`, or `unavailable` portfolio statuses; promotional CTAs are suppressed unless the portfolio is complete.
+
+### Workload editor & persistence
+`WorkloadAnalyzer` manages multi-workload drafts with `localStorage` persistence (`src/lib/workload/storage.ts`), field-level validation, duplicate/remove/reorder, and an assumptions panel (evaluation date, routing split, cache hit share, write TTL) with re-run support.
+
+### Gemini intake
+`src/lib/ai/` implements structured extraction (`geminiExtractor.ts`, `extractionPrompt.ts`, `geminiConfig.ts`). `POST /api/workload/parse` enforces IP rate limiting, strict Zod validation, and the atomic daily budget lifecycle (`reserve → settle/release`) via hardened `SECURITY DEFINER` RPCs before/after the Gemini call. Extracted workloads always pass through a human review step.
+
+### Supabase schema & security boundaries
+Migrations under `supabase/migrations/` define `reports`, `leads`, `llm_usage`, `llm_budget_reservations`, and `llm_daily_budget_state`. RLS: column-restricted anon `SELECT` on published, non-expired, non-deleted `reports` only; default-deny on all private tables. `SUPABASE_SERVICE_ROLE_KEY` is server-only (`src/lib/supabase/server.ts`, guarded by `server-only` and a `typeof window` check). `src/lib/supabase/env.ts` validates `NEXT_PUBLIC_SUPABASE_URL` as an HTTPS project-root URL (no path/query/fragment; `http://` allowed only for localhost/loopback dev hosts) and reports configuration errors without exposing values.
+
+### Public reports
+`ShareReportPanel` → `POST /api/reports/publish` recomputes the portfolio server-side, builds an allowlisted zero-PII snapshot (`src/lib/reports/publicSnapshot.ts`), generates an `mm_` slug, and calls the `publish_public_report` RPC (atomic `INSERT ... ON CONFLICT`, nested snapshot validation, 90-day expiry). `/r/[slug]` renders only the stored snapshot via the anon client; `getPublicReportForRoute` returns `null` only for genuinely missing/unpublished/expired reports and throws a generic error for outages.
+
+### Lead capture
+`LeadCapturePanel` (rendered on complete analyses and public report pages) posts to `POST /api/leads`: IP rate limit (`lead-submit`, 5/10min), 1 MiB body cap, strict Zod, optional `reportSlug` resolved server-side via RLS-bound anon client, persistence via `createPrivateLead` (idempotency-key replay + `23505` race handling), then Resend acknowledgement (`src/lib/email/resend.ts`, `Idempotency-Key` header) with `email_status` tracking. Email failure never loses the lead.
+
+### Rate limiting
+`src/lib/security/rateLimit.ts` provides fixed-window IP limiting: Upstash Redis when `UPSTASH_REDIS_REST_URL`/`_TOKEN` are set, otherwise a per-instance in-memory fallback (not coordinated across instances).
+
+### Idempotency
+Report publishing, lead capture, and Gemini budget reservations all use client-generated UUID idempotency keys enforced by unique indexes/RPCs.
 
 ---
 
-## 5. Why Cost Calculations Are Deterministic (Not AI-Generated)
+## 5. Security and Privacy
 
-ModelMint restricts the Gemini API strictly to **unstructured-to-structured workload extraction** (followed by mandatory human review). All pricing, routing, caching, batching, and savings calculations will be executed deterministically in TypeScript because:
-
-1. **Mathematical Auditability**: Exact arithmetic guarantees non-overlapping marginal savings and preserves the accounting invariant ($\text{Baseline} - \text{Optimized} \equiv \sum \text{Marginal Levers}$).
-2. **Quality-Floor Enforcement**: Eligibility filtering against cited capability bands cannot be left to stochastic generation that might hallucinate prices or recommend underpowered models.
-3. **Resilience & Zero Latency**: Users can calculate, explore, and adjust workloads even if AI intake is unavailable or rate-limited.
-
----
-
-## 6. Initial Security and Privacy Principles
-
-- **Environment Hygiene**: `.env.example` contains placeholders only; `.env*` files are excluded via `.gitignore`.
-- **Public/Private Data Separation (Planned)**: Public report snapshots (`reports`) and private contact details (`leads`) will reside in separate Supabase tables with RLS locked down to server `service_role` access only.
-- **Consent & Optional Email (Planned)**: Cost results display immediately after workload confirmation; creating a public `/r/[slug]` link requires explicit user consent and never requires an email address.
-- **Atomic Daily AI Cap (Planned)**: AI extraction will enforce an internal \$3.50/day ceiling (<\$5/day maximum) via atomic PostgreSQL reservation/settlement RPCs.
+- **Secret boundary:** `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `UPSTASH_REDIS_REST_TOKEN`, `RESEND_API_KEY` are server-only; only `NEXT_PUBLIC_*` values reach the browser.
+- **Public/private separation:** public snapshots are strict allowlists (no emails, companies, prompts, API keys, internal IDs); `leads` is unreachable by anon/authenticated roles.
+- **Consent separation:** lead-capture consent and public-report publishing consent are independent explicit checks.
+- **Environment hygiene:** `.env.example` holds placeholders only; `.env*` files are gitignored; `.env.local` is never committed.
+- ** Abuse controls:** IP rate limits on all public POST endpoints; body size caps; strict schemas; no PII in logs or public snapshots.
 
 ---
 
-## 7. Future Implementation Phases
+## 6. Current Limitations
 
-- **Day 2 (2026-12-14)**: Supabase schema & atomic budget RPCs, 18+ verified models across 6 providers (including Together AI), manual multi-workload form (`localStorage`), and Gemini plain-English extraction with review gate.
-- **Day 3 (2026-12-15)**: Quality-gated deterministic cost engine, exhaustive unit/invariant tests, and immediate results dashboard (verified savings separated from illustrative Meterline scenario).
-- **Day 4 (2026-12-16)**: Consent-gated public reports, dynamic OG/Twitter cards, optional lead capture & Resend delivery, GitHub Actions CI, Vercel deployment, and core documentation.
-- **Day 5 (2026-12-17)**: Final regression audit, Mobile Lighthouse verification ($\ge$85 Perf / $\ge$90 A11y / $\ge$90 BP), `RETRO.md`, screenshots, demo video, and submission.
+- Cloud Supabase migrations are authored in-repo; live application status was not re-verified in this session (anon read connectivity confirmed 2026-12-17).
+- `tests/database-postgres.integration.test.ts` has not been run against production (destructive by design).
+- Turnstile is documented but not wired into submission routes.
+- Upstash is not configured locally; rate limiting uses the in-memory fallback.
+- Resend is not configured locally; lead acknowledgement reports `emailStatus: "unavailable"`.
+- Deployment (Vercel) and browser E2E testing are pending.
+- GitHub Actions CI is configured but has not yet been confirmed by a remote run.

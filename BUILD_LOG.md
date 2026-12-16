@@ -51,3 +51,40 @@
 **Next (Day 2, Task 2+):**
 - Apply migrations to Supabase once confirmed and verify live PostgreSQL RLS + concurrency tests.
 - Complete verified pricing/quality catalog research (`PRICING_SOURCES.md`, `MODEL_TIERS.md`) and build Features 1 & 2.
+
+## Day 2 (continued) — 2026-12-15
+
+**Shipped today:**
+- Verified multi-provider model catalog (`src/lib/catalog/`: providers, pricing, quality tiers, validation) covering six providers (`2f283da`).
+- Persistent multi-workload editor with `localStorage` draft persistence, field validation, and row management (`25afe42`).
+- Deterministic LLM cost optimization engine (`src/lib/engine/costEngine.ts`) with quality-floor filtering and non-overlapping marginal savings levers (`492a5b8`).
+- Results dashboard with verified savings KPIs, optimization breakdown, heuristic assumption disclosures, and CTA tiers (`ad994f5`).
+- Secure Gemini workload intake: `POST /api/workload/parse`, extraction prompt/config, IP rate limiting, and atomic daily budget reservation/settlement (`2bd92b5`).
+
+## Day 3 — 2026-12-16
+
+**Shipped today:**
+- Budget settlement hardening: successful Gemini usage settlement is now enforced (`70c2e1c`).
+- Secure shareable optimization reports: allowlisted zero-PII snapshot builder, `POST /api/reports/publish` with consent, idempotency, IP rate limiting, `/r/[slug]` public page, dynamic `opengraph-image`, and `ShareReportPanel` UI (`a95b352`).
+
+## Day 4 — 2026-12-17
+
+**Shipped today:**
+- Lead capture workflow: `LeadCapturePanel` UI on completed analyses and public report pages, `POST /api/leads` (strict Zod, 1 MiB cap, `lead-submit` IP rate limit 5/10min, optional `reportSlug` → server-side report resolution), `createPrivateLead` idempotency with `23505` replay handling, `updateLeadEmailStatus`, and Resend acknowledgement email via `Idempotency-Key` (`735502b`).
+- Supabase env hardening: `NEXT_PUBLIC_SUPABASE_URL` must be an HTTPS project-root URL (no path/query/fragment; `http://` only for localhost/loopback) with descriptive, value-free errors (`src/lib/supabase/env.ts` + `tests/supabase-env.test.ts`).
+- GitHub Actions CI (`.github/workflows/ci.yml`): Node 22, `npm ci`, lint, typecheck, `test:run`, build on push/PR to `main`.
+- Documentation reconciliation: `ARCHITECTURE.md` updated to current implementation; `README.md` rewritten with accurate feature/env/test docs.
+
+**Verification evidence (this session):**
+- Safe Vitest suite (14 files, excluding `tests/database-postgres.integration.test.ts`): 120/120 passing.
+- `npm run typecheck`, `npm run lint`, `npm run build`: passing.
+- Anon-client read-only Supabase connectivity check: CONNECTION SUCCESS (2026-12-17).
+- CI YAML validated locally with a YAML parser; actionlint not installed; no remote GitHub Actions run confirmed yet.
+
+**Pending / known limitations:**
+- Cloud Supabase migration application not re-verified; live PostgreSQL integration tests not run (destructive by design).
+- Turnstile env vars documented but not wired into routes.
+- Upstash not configured locally (in-memory rate-limit fallback in use).
+- Resend not configured locally (`emailStatus: "unavailable"` path).
+- Vercel deployment and browser E2E testing pending.
+- GitHub Actions workflow authored but not yet confirmed by a remote run.
